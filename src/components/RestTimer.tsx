@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 
-const REST_SECONDS = 2 * 60;
-
 function displayTime(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   const remainder = seconds % 60;
   return `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
 
-export function RestTimer() {
+export function RestTimer({ startMinutes }: { startMinutes: number }) {
   const [deadline, setDeadline] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [announcement, setAnnouncement] = useState("");
   const announced = useRef(false);
-  const remaining = deadline === null ? REST_SECONDS : Math.max(0, Math.ceil((deadline - now) / 1000));
+  const remaining = deadline === null ? startMinutes * 60 : Math.max(0, Math.ceil((deadline - now) / 1000));
 
   useEffect(() => {
     if (deadline === null) return;
@@ -37,7 +35,7 @@ export function RestTimer() {
     setAnnouncement("");
     announced.current = false;
     setNow(Date.now());
-    setDeadline(Date.now() + REST_SECONDS * 1000);
+    setDeadline(Date.now() + startMinutes * 60_000);
   };
 
   const addThirty = () => {

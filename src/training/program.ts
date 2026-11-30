@@ -7,6 +7,9 @@ export const DAY_NAMES: Record<TrainingDay, string> = {
   B: "Day B",
 };
 
+export const FINAL_MILESTONE = 30;
+const ENDURANCE_PLAN_START = 25;
+
 export function parseMaxInput(raw: string): number | null {
   const value = raw.trim();
   if (!/^\d+$/.test(value)) return null;
@@ -23,6 +26,7 @@ export function nextMilestone(max: number): number | null {
   if (max < 15) return 15;
   if (max < 20) return 20;
   if (max < 25) return 25;
+  if (max < FINAL_MILESTONE) return FINAL_MILESTONE;
   return null;
 }
 
@@ -59,9 +63,11 @@ export function initialPrescriptions(max: number): Progress["prescriptions"] {
     prescriptions.solo = { day: "solo", exercises: [exercise("strict", 2, 2, 2, 2)] };
   } else if (max <= 9) {
     prescriptions.solo = { day: "solo", exercises: [exercise("strict", 3, 3, 3, 3)] };
-  } else if (max <= 24) {
-    const a = [roundRep(max * 0.7), roundRep(max * 0.5), roundRep(max * 0.5)];
-    const b = Array.from({ length: 5 }, () => roundRep(max * 0.3));
+  } else {
+    const trainingMax = Math.min(max, FINAL_MILESTONE);
+    const shorterSet = roundRep(trainingMax * 0.5);
+    const a = [roundRep(trainingMax * 0.7), shorterSet, shorterSet];
+    const b = Array.from({ length: 5 }, () => roundRep(trainingMax * 0.3));
     prescriptions.A = { day: "A", exercises: [exercise("strict", ...a)] };
     prescriptions.B = { day: "B", exercises: [exercise("strict", ...b)] };
   }
@@ -71,6 +77,12 @@ export function initialPrescriptions(max: number): Progress["prescriptions"] {
 export function initialDay(max: number): TrainingDay {
   if (max < 10) return "solo";
   return "A";
+}
+
+export function restRange(max: number, day: TrainingDay): { minimum: number; maximum: number } {
+  return max >= ENDURANCE_PLAN_START && day === "A"
+    ? { minimum: 3, maximum: 5 }
+    : { minimum: 2, maximum: 3 };
 }
 
 export function formatTargets(targets: readonly number[]): string {
@@ -138,7 +150,8 @@ function nextStrictTargets(max: number, targets: readonly number[]): number[] | 
     }
     return null;
   }
-  if (max <= 24 && targets.length > 0 && targets[0]! + 1 < max) {
+  const longestSet = max < ENDURANCE_PLAN_START ? max - 1 : roundRep(max * 0.8);
+  if (targets.length > 0 && targets[0]! < longestSet) {
     next[0]! += 1;
     return next;
   }
@@ -171,9 +184,14 @@ export function nextHarderOffer(progress: Progress, day: TrainingDay): HarderOff
     const targets = nextStrictTargets(progress.testedMax, strict.targets);
     return targets ? { kind: "sets", prescription: updateExercise(prescription, "strict", targets) } : null;
   }
-  if (progress.testedMax >= 10 && progress.testedMax <= 24 && day === "A") {
+  if (progress.testedMax >= 10 && progress.testedMax < FINAL_MILESTONE && day === "A") {
     const targets = nextStrictTargets(progress.testedMax, strict.targets);
     return targets ? { kind: "sets", prescription: updateExercise(prescription, "strict", targets) } : null;
+  }
+  if (progress.testedMax >= ENDURANCE_PLAN_START && progress.testedMax < FINAL_MILESTONE
+    && day === "B" && strict.targets.length === 5) {
+    const shortSet = Math.min(...strict.targets);
+    return { kind: "sets", prescription: updateExercise(prescription, "strict", [...strict.targets, shortSet]) };
   }
   return null;
 }

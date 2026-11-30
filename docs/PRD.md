@@ -28,7 +28,7 @@ For someone who enters **7**, the workout beneath the reminder reads:
 
 ## Program and progression
 
-Recommend two nonconsecutive training days per week, with pull-ups early in the session after warming up. Use milestones as rep targets without predicting a completion date.
+Recommend two nonconsecutive training days per week, with pull-ups early in the session after warming up. For people new to pulling with a max below 5, suggest starting with one session and adding a second on a nonconsecutive day when they feel recovered. Use milestones as rep targets without predicting a completion date. [Training references and rationale](TRAINING_EVIDENCE.md)
 
 | Current clean max | Next milestone | Starting workout |
 |---|---:|---|
@@ -40,10 +40,11 @@ Recommend two nonconsecutive training days per week, with pull-ups early in the 
 | 10–14 | 15 | Alternate a longer-set day and an easy-volume day. At 10, show **7 / 5 / 5** and **5 sets of 3**. |
 | 15–19 | 20 | Keep the two-day structure. At 15, show **11 / 8 / 8** and **5 sets of 5**. |
 | 20–24 | 25 | Keep the two-day structure. At 20, show **14 / 10 / 10** and **5 sets of 6**. |
-| 25+ | 25 reached | Recognize completion of the supported milestone path and keep previous workouts accessible. |
+| 25–29 | 30 | Continue Day A and Day B. At 25, start with **18 / 13 / 13** on Day A and **5 sets of 8** on Day B. |
+| 30+ | 30 reached | Keep workouts and history available. Base maintenance sessions on a max of 30, with **21 / 15 / 15** on Day A and **5 sets of 9** on Day B. |
 
-- **Starting numbers.** For a max of 10–24, use 70% / 50% / 50% of max on Day A and five sets at 30% on Day B. Round each target to the nearest whole rep, with halves rounded up. These are product defaults derived from the supplied examples.
-- **Progression.** After two comfortable check-ins at the same prescription, suggest one change and let the user accept it or repeat the workout. At a max of 7, the first suggestion is **4 / 3 / 3 / 3**. For assisted work, build toward 8 across all sets, then offer slightly less assistance and a return to 5. Track Day A and Day B separately. On Day A, add one rep to the longer set while it stays below the tested max. Keep Day B easy and repeatable.
+- **Starting numbers.** Starting at a max of 10, use 70% / 50% / 50% of max on Day A and five sets at 30% on Day B. Cap the number used to calculate those targets at 30. Round each target to the nearest whole rep, with halves rounded up. Give Day A 3–5 minutes of rest at a max of 25 or more, with the timer starting at 3 minutes. For all other sessions use 2–3 minutes, with the timer starting at 2.
+- **Progression.** After two comfortable check-ins at the same prescription, suggest one change and let the user accept it or repeat the workout. At a max of 7, the first suggestion is **4 / 3 / 3 / 3**. For assisted work, build toward 8 across all sets, then offer slightly less assistance and a return to 5. Track Day A and Day B separately. On Day A, add one rep to the longer set up to one below the tested max for 10–24, or up to 80% rounded for 25–29. At 25–29, Day B can add one short set at the lowest current set target. At 30+, use maintenance sessions with adjustments for difficult check-ins.
 - **Difficult sessions.** “About right” repeats the workout. “Too hard” clears the comfortable-session count and offers fewer reps or more assistance. After two difficult sessions in a row, suggest a lighter week with fewer sets. Cue users to end a set when their range shortens or they need to kick, and to stop if a movement causes pain.
 - **Retesting.** Offer a retest after four weeks and allow deferral. Use the same rep standard on a fresh day after warming up. A changed max selects the corresponding plan. An unchanged max preserves workout progression, including gains in assisted reps. Only a new test result changes the recorded max.
 
@@ -56,5 +57,5 @@ The release is ready when:
 - A user opening a workout sees the warm-up reminder before the first exercise and can immediately read their sets and reps without dismissing anything.
 - A user entering **0** can identify their first exercise, choose an assistance method, and see how to set it up. A user entering **7** can identify **4 sets of 3**, **2–3 minutes of rest**, and the **10-rep milestone** without scrolling through coaching text.
 - Two comfortable check-ins produce one optional progression. Accepting it survives a refresh. Declining it preserves the current workout. Both choices preserve the tested max.
-- Inputs at **9/10**, **14/15**, **19/20**, and **24/25** produce the intended workouts and milestones. Refreshing the page preserves the current training day.
+- Inputs at **9/10**, **14/15**, **19/20**, **24/25**, and **29/30** produce the intended workouts and milestones. Refreshing the page preserves the current training day. Existing milestone-only saves at 25+ gain an available workout while retaining the recorded max and history.
 - In a phone usability check, a first-time user can answer **“What do I do now, how long do I rest, and what counts as a good rep?”** using the workout screen and its form guide.

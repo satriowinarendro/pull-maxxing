@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { Feedback, HistoryEntry, Progress } from "../training/model";
 import { isRetestDue } from "../training/model";
-import { formatTargets, nextMilestone, parseMaxInput } from "../training/program";
+import { FINAL_MILESTONE, formatTargets, nextMilestone, parseMaxInput } from "../training/program";
 import { RetestPreparation } from "./RetestPreparation";
 
 interface ProgressScreenProps {
@@ -80,7 +80,7 @@ export function ProgressScreen({ progress, now, onRetest, onDefer }: ProgressScr
           <p className="muted">clean {progress.testedMax === 1 ? "rep" : "reps"}</p>
         </div>
         {nextMilestone(progress.testedMax) === null ? (
-          <p className="milestone-reached-label">25-rep milestone reached</p>
+          <p className="milestone-reached-label">{FINAL_MILESTONE}-rep milestone reached</p>
         ) : (
           <p className="next-milestone-label">Next milestone <strong>{nextMilestone(progress.testedMax)}</strong></p>
         )}

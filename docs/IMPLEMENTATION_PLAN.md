@@ -1,5 +1,7 @@
 # Pull Maxxing implementation plan
 
+This plan records the v1 implementation. The current rep bands and progression rules are in the product requirements. [Current program](PRD.md#program-and-progression)
+
 For the next release, use the [v1.1 execution plan](V1_1_PLAN.md) and its [watercolor creative direction](V1_1_CREATIVE_DIRECTION.md).
 
 Build the mobile-first pull-up coach specified in the [PRD](PRD.md). Use the [creative direction](CREATIVE_DIRECTION.md) and both screen boards as the UI references. The production target is [GitHub Pages](https://satriowinarendro.github.io/pull-maxxing/).

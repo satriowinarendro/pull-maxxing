@@ -45,10 +45,17 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
   }
 
   const dayLabel = DAY_NAMES[offer.day];
+  const addsSet = offer.kind === "sets" && offer.prescription.exercises.some((exercise) => {
+    const current = progress.prescriptions[offer.day]?.exercises.find((item) => item.movement === exercise.movement);
+    return current !== undefined && exercise.targets.length > current.targets.length;
+  });
+  const title = offer.kind === "assistance" ? "Adjust your assistance?"
+    : offer.reason === "difficult" ? "Make this session easier?"
+    : addsSet ? "Try one more set?" : "Try one more rep?";
   return (
     <section className="panel offer-card" aria-labelledby={`offer-${offer.id}`}>
       <p className="eyebrow">Suggestion · {dayLabel}</p>
-      <h3 id={`offer-${offer.id}`}>{offer.kind === "assistance" ? "Adjust your assistance?" : offer.reason === "progression" ? "Try one more rep?" : "Make this session easier?"}</h3>
+      <h3 id={`offer-${offer.id}`}>{title}</h3>
       {offer.kind === "sets" ? (
         <div className="offer-targets">{prescriptionLines(offer.day, offer)}</div>
       ) : (

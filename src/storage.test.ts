@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyTrainingAction, createProgress } from "./training/progress";
+import { emptyPrescriptions } from "./training/model";
 import {
   clearUnreadableSnapshot,
   makeSnapshot,
@@ -55,6 +56,38 @@ describe("versioned local storage", () => {
     expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { revision: 1, progress: { activeWorkout: { id: "first-workout" } } } });
     const second = await saveInitialProgress(storage, createProgress(4, 11));
     expect(second.status).toBe("stale");
+  });
+
+  it("opens an existing milestone-only save with workouts and preserves its test, history, and assistance", async () => {
+    const storage = new MemoryStorage();
+    const prior = createProgress(24, 10, "previous-workout");
+    const checkedIn = applyTrainingAction(prior, {
+      type: "CHECK_IN", workoutId: "previous-workout", day: "A", feedback: "about-right",
+      now: 11, historyId: "first-entry", offerId: "unused",
+    });
+    const legacy = {
+      ...createProgress(27, 20),
+      prescriptions: emptyPrescriptions(),
+      assistance: "band" as const,
+      history: checkedIn.history,
+      retestDeferredUntil: 99,
+    };
+    writeSnapshot(storage, makeSnapshot(legacy, 8));
+    const result = await transactSnapshot(storage, 8, (progress) =>
+      applyTrainingAction(progress, { type: "OPEN_WORKOUT", id: "next-day", now: 30 }),
+    );
+    expect(result.status).toBe("saved");
+    expect(readSnapshot(storage)).toMatchObject({
+      status: "valid",
+      snapshot: {
+        revision: 9,
+        progress: {
+          testedMax: 27, testedAt: 20, assistance: "band", history: checkedIn.history,
+          retestDeferredUntil: 99, activeWorkout: { id: "next-day", day: "A" },
+          prescriptions: { A: { exercises: [{ targets: [19, 14, 14] }] } },
+        },
+      },
+    });
   });
 
   it("compares the displayed revision before writing and rejects stale mutations", async () => {

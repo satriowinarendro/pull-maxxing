@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import heroUrl from "../assets/first-visit.webp?no-inline";
-import { milestoneText, nextMilestone, parseMaxInput } from "../training/program";
+import { FINAL_MILESTONE, milestoneText, nextMilestone, parseMaxInput } from "../training/program";
 
 interface BaselineScreenProps {
   onSubmit: (max: number) => void;
@@ -86,7 +86,7 @@ export function BaselineScreen({ onSubmit }: BaselineScreenProps) {
           {preview === null ? (
             <p className="preview-muted">Enter a whole number to preview your next target.</p>
           ) : nextMilestone(preview) === null ? (
-            <h2>25 clean pull-ups · milestone reached</h2>
+            <h2>{FINAL_MILESTONE} clean pull-ups · milestone reached</h2>
           ) : (
             <h2>{milestoneText(preview)}</h2>
           )}

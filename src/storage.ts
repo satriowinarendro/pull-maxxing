@@ -1,4 +1,5 @@
 import { SnapshotSchema, type Progress, type Snapshot } from "./training/model";
+import { initialPrescriptions } from "./training/program";
 
 export const STORAGE_KEY = "pull-maxxing:progress";
 
@@ -38,7 +39,13 @@ export function readSnapshot(storage: StorageLike): ReadResult {
         raw,
       };
     }
-    return { status: "valid", snapshot: parsed.data };
+    const snapshot = parsed.data;
+    const { progress } = snapshot;
+    // Older saves at 25+ recorded the milestone without creating any workouts.
+    if (progress.testedMax >= 25 && Object.values(progress.prescriptions).every((plan) => plan === null)) {
+      progress.prescriptions = initialPrescriptions(progress.testedMax);
+    }
+    return { status: "valid", snapshot };
   } catch {
     return { status: "invalid", message: "Saved progress could not be read. Retry or clear it to continue.", raw };
   }

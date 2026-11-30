@@ -1,7 +1,7 @@
 import type { Feedback, Progress, TrainingDay, Movement } from "../training/model";
 import { currentPrescription } from "../training/progress";
 import { isAlternatingPlan, isRetestDue } from "../training/model";
-import { DAY_NAMES, milestoneText, nextMilestone } from "../training/program";
+import { DAY_NAMES, FINAL_MILESTONE, milestoneText, restRange } from "../training/program";
 import { assistanceLabel } from "../exerciseContent";
 import { ExerciseCard } from "./ExerciseCard";
 import { OfferCard } from "./OfferCard";
@@ -61,7 +61,7 @@ export function WorkoutScreen({
   onDismissAssistance,
 }: WorkoutScreenProps) {
   const currentWorkout = currentPrescription(progress, now);
-  const milestone = nextMilestone(progress.testedMax);
+  const milestone = milestoneText(progress.testedMax);
   const alternating = isAlternatingPlan(progress);
   const activeWorkout = progress.activeWorkout;
   const activeLighterWeek = progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt;
@@ -73,22 +73,19 @@ export function WorkoutScreen({
       <div className="screen-content">
         <section className="milestone-heading">
           <p className="eyebrow">Training</p>
-          <h1>{milestone === null ? "Milestone reached" : `Next milestone · ${milestoneText(progress.testedMax)}`}</h1>
+          <h1>{milestone === null ? `${FINAL_MILESTONE}-rep milestone reached` : `Next milestone · ${milestone}`}</h1>
         </section>
         <ConfirmedWorkout progress={progress} />
         <section className="panel milestone-reached">
           <p className="eyebrow">Tested max</p>
           <h2>{progress.testedMax} clean {progress.testedMax === 1 ? "rep" : "reps"}</h2>
-          {milestone === null ? (
-            <>
-              <p>You reached the supported 25-rep milestone. Your workout history stays here, and you can record a new max from Progress.</p>
-              <button className="button" type="button" onClick={onOpenProgress}>Open Progress</button>
-            </>
-          ) : (
+          {currentWorkout ? (
             <>
               <p>Your next workout is ready when you are.</p>
               <button className="button button-primary" type="button" onClick={onOpenWorkout}>Open {DAY_NAMES[progress.activeDay]} workout</button>
             </>
+          ) : (
+            <button className="button" type="button" onClick={onOpenProgress}>Open Progress</button>
           )}
         </section>
         {activeLighterWeek && <p className="status-note">Lighter week active until {formatDateTime(progress.lighterWeekEndsAt!)}. Your usual sets return then.</p>}
@@ -96,6 +93,8 @@ export function WorkoutScreen({
       </div>
     );
   }
+
+  const rest = restRange(progress.testedMax, activeWorkout.day);
 
   return (
     <div className="screen-content training-screen">
@@ -124,12 +123,19 @@ export function WorkoutScreen({
 
       <section className="milestone-strip">
         <div>
-          <p className="eyebrow">Next milestone</p>
-          <h2>{milestoneText(progress.testedMax)}</h2>
+          <p className="eyebrow">{milestone ? "Next milestone" : "Milestone reached"}</p>
+          <h2>{milestone ?? `${FINAL_MILESTONE} clean pull-ups`}</h2>
         </div>
         <p className="tested-max-label">Tested max <strong>{progress.testedMax}</strong></p>
       </section>
-      <p className="training-schedule">Aim for two nonconsecutive training days each week.</p>
+      <p className="training-schedule">
+        {progress.testedMax < 5
+          ? "New to pulling? Start with one session this week. Add a second on a nonconsecutive day if you feel recovered."
+          : "Aim for two nonconsecutive training days each week."}
+        {alternating && (activeWorkout.day === "A"
+          ? " Day A practices a longer set while you’re fresh."
+          : " Day B builds volume with shorter sets. Keep them easy.")}
+      </p>
 
       {due && (
         <aside className="retest-prompt">
@@ -150,7 +156,8 @@ export function WorkoutScreen({
         </aside>
       )}
 
-      {progress.testedMax === 2 && <p className="optional-single-guidance">If your first rep feels smooth, you can try 1–2 optional strict singles before assisted work.</p>}
+      {progress.testedMax === 2 && <p className="optional-single-guidance">After warming up, you can try 1–2 optional strict singles before assisted work. Rest between singles and skip the second if the first feels hard.</p>}
+      {progress.testedMax >= 3 && progress.testedMax <= 4 && <p className="optional-single-guidance">If your strict reps slow down or lose range, finish your work with assistance.</p>}
       <p className="warmup-reminder">Take a moment to warm up before your first set. It helps prepare your body for exercise and may reduce your risk of injury.</p>
 
       <div className="exercise-list">
@@ -159,6 +166,7 @@ export function WorkoutScreen({
             key={exercise.movement}
             movement={exercise.movement}
             targets={exercise.targets}
+            rest={rest}
             assistance={progress.assistance}
             isFirst={index === 0}
             workoutKey={`${activeWorkout.id}-${activeWorkout.day}`}

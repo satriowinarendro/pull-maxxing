@@ -12,6 +12,7 @@ Pull Maxxing is a mobile-first React, TypeScript, and Vite app that turns a test
 | [Original creative direction](docs/CREATIVE_DIRECTION.md) | Looking up the v1 design or its original screen boards. |
 | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Looking up the v1 implementation, release record, or GitHub Pages procedure. |
 | [Training references](docs/references/) | Checking the source transcripts before changing exercise guidance. Distinguish coaching examples from app defaults. |
+| [Training evidence](docs/TRAINING_EVIDENCE.md) | Tracing the current program and form guidance to specific passages in the transcripts. |
 
 ## Development
 

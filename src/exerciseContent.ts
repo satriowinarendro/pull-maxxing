@@ -56,20 +56,20 @@ const sharedBarCueCopy = {
 
 const strict: ExerciseContent = {
   name: "Strict pull-ups",
-  setup: "Use an overhand grip on a secure bar.",
+  setup: "Take a firm overhand grip about shoulder-width apart on a secure bar. Use the same grip and width when you retest.",
   orientation: figure(strictPoses, "Straight-arm hang and chin-over-bar finish side by side, feet hanging quietly."),
   cues: [
     {
       id: "set-shoulders",
       reminder: "Gently draw shoulders away from ears.",
-      instruction: "Begin with straight arms and a comfortable reach. Gently move your shoulders away from your ears as you start the pull. Let your shoulder blades move through the rep.",
+      instruction: "Begin with straight arms and a comfortable reach. Gently draw your shoulders away from your ears and continue smoothly into the pull. Let your shoulder blades move through the rep.",
       why: "This gives you a controlled start at the bar.",
       illustration: figure(strictShoulders, "Two rear views with long arms. Downward marks beside the second pair of shoulders show the small movement away from the ears."),
     },
     {
       id: "control-rep",
       reminder: "Pull without kicking and lower to straight arms.",
-      instruction: "Draw your elbows down as you pull. Keep your legs quiet, clear the bar with your chin, and lower smoothly until your arms are straight again.",
+      instruction: "Draw your elbows down, keep your legs quiet, and look ahead. Lift until your chin clears the bar without craning your neck. Breathe as you pull and lower smoothly to straight arms. End the set when you need to kick, shorten a rep, or drop out of the lowering phase.",
       why: "A steady body and the same start and finish make clean reps easier to count.",
       illustration: figure(strictControl, "Side view at the top, elbows down and legs hanging beneath the body."),
     },
@@ -96,7 +96,7 @@ const foot: ExerciseContent = {
     {
       id: "move-smoothly",
       reminder: "Use enough foot support to move smoothly both ways.",
-      instruction: "Keep your foot on the step. Use enough pressure to pull up smoothly and lower to straight arms under control.",
+      instruction: "Keep your foot planted on the step. Press just enough to move smoothly from straight arms to chin over the bar and back down. Use more support if you start to kick or shorten the rep.",
       why: "Keeping the same point of support helps you control both directions.",
       illustration: figure(footControl, "The supported shoe stays planted as the elbows bend and the chin clears the bar."),
     },
@@ -116,7 +116,7 @@ const band: ExerciseContent = {
     {
       id: "set-up-support",
       reminder: "Check the anchor and keep the band under your foot.",
-      instruction: "Check that the band is secure on the bar. Keep the same foot in the loop throughout the rep.",
+      instruction: "Check that the band is undamaged and secured to the bar. Place the loop under the middle of your shoe and keep the same foot supported throughout the rep.",
       why: "Keeping your foot supported gives you a more consistent setup.",
       illustration: figure(bandSupport, "A full hanging figure between close-ups of the loop hitched to the bar and the flat band under the sole."),
     },
@@ -137,7 +137,7 @@ const band: ExerciseContent = {
 
 const machine: ExerciseContent = {
   name: "Assisted pull-ups · machine",
-  setup: "Choose a comfortable setting and use the machine handles.",
+  setup: "Choose enough assistance to keep the full movement smooth. Follow the machine’s setup instructions and use its handles.",
   orientation: figure(machinePoses, "Straight-arm and bent-elbow positions on the machine, knees traveling with the pad."),
   cues: [
     {
@@ -166,7 +166,7 @@ const machine: ExerciseContent = {
 
 const rows: ExerciseContent = {
   name: "Inverted rows",
-  setup: "Set the bar securely in its rack before you take your position.",
+  setup: "Set the bar securely in its rack. Start with a higher bar if you need an easier angle. Lower it a little when you can finish your sets smoothly at the current height.",
   orientation: figure(rowPoses, "Two side views under a low rack bar, from straight arms to chest at the bar, heels planted."),
   cues: [
     {

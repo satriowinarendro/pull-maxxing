@@ -1,18 +1,19 @@
 import { assistanceLabel, exerciseContent } from "../exerciseContent";
 import type { AssistanceMethod, Movement } from "../training/model";
-import { formatTargets } from "../training/program";
+import { formatTargets, type restRange } from "../training/program";
 import { RestTimer } from "./RestTimer";
 
 interface ExerciseCardProps {
   movement: Movement;
   targets: number[];
+  rest: ReturnType<typeof restRange>;
   assistance: AssistanceMethod;
   isFirst: boolean;
   workoutKey: string;
   onOpenGuide: (movement: Movement) => void;
 }
 
-export function ExerciseCard({ movement, targets, assistance, isFirst, workoutKey, onOpenGuide }: ExerciseCardProps) {
+export function ExerciseCard({ movement, targets, rest, assistance, isFirst, workoutKey, onOpenGuide }: ExerciseCardProps) {
   const content = exerciseContent(movement, assistance);
 
   return (
@@ -22,9 +23,9 @@ export function ExerciseCard({ movement, targets, assistance, isFirst, workoutKe
         {movement === "assisted" && <span className="support-tag">{assistanceLabel(assistance)}</span>}
       </div>
       <p className="set-target">{formatTargets(targets)}</p>
-      {movement === "assisted" && <p className="range-guidance">Target range: 5–8 reps. Use enough help to control the full movement.</p>}
-      {movement === "rows" && <p className="range-guidance">Target range: 6–10 reps. Keep the bar secure and use a range you can control.</p>}
-      <p className="rest-guidance"><strong>Rest 2–3 minutes between sets.</strong> Take longer if you need it to repeat a clean set.</p>
+      {movement === "assisted" && <p className="range-guidance">Target range: 5–8 reps. Use enough help to finish with about two clean reps left.</p>}
+      {movement === "rows" && <p className="range-guidance">Target range: 6–10 reps. Raise the secured bar if you need an easier angle to finish clean reps.</p>}
+      <p className="rest-guidance"><strong>Rest {rest.minimum}–{rest.maximum} minutes between sets.</strong> Take longer if you need it to repeat a clean set.</p>
 
       <ul className="cue-reminders" aria-label="Rep reminders">
         {content.cues.map((cue) => (
@@ -36,7 +37,7 @@ export function ExerciseCard({ movement, targets, assistance, isFirst, workoutKe
       </ul>
       <button className="text-button view-form-button" type="button" onClick={() => onOpenGuide(movement)}>View form</button>
 
-      {isFirst && <RestTimer key={workoutKey} />}
+      {isFirst && <RestTimer key={workoutKey} startMinutes={rest.minimum} />}
     </article>
   );
 }

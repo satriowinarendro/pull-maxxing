@@ -109,7 +109,7 @@ test("max 2 keeps its milestone singular and shows optional strict singles befor
   await input.fill("2");
   await page.getByRole("button", { name: "Build my workout" }).click();
   await expect(page.getByText(/1–2 optional strict singles before assisted work/)).toBeVisible();
-  await expect(page.getByText("Aim for two nonconsecutive training days each week.")).toBeVisible();
+  await expect(page.getByText(/New to pulling\? Start with one session this week/)).toBeVisible();
   await expect(page.getByText("Take a moment to warm up before your first set. It helps prepare your body for exercise and may reduce your risk of injury.")).toBeVisible();
 });
 
@@ -168,6 +168,41 @@ test("retest preparation stays available before and when due, then saves after d
   await expect(page.getByRole("heading", { name: "Your progress" })).toBeVisible();
   await expect(page.locator(".max-display")).toHaveText("8");
   await expect(page.getByText("How to prepare")).toBeVisible();
+});
+
+test("25 opens the path to 30 with a longer day and optional short-set progression", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-30T12:00:00.000Z"));
+  await enterMax(page, 25);
+  await expect(page.getByRole("heading", { name: "30 clean pull-ups" })).toBeVisible();
+  await expect(page.getByText("18 / 13 / 13", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Rest 3–5 minutes between sets/)).toBeVisible();
+  await page.getByRole("button", { name: "Start rest timer" }).click();
+  await expect(page.getByText("3:00", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Day B" }).click();
+  await expect(page.getByText("5 sets of 8", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Rest 2–3 minutes between sets/)).toBeVisible();
+  await page.getByRole("button", { name: "Comfortable" }).click();
+  await page.getByRole("button", { name: "Open Day A workout" }).click();
+  await page.getByRole("button", { name: "Day B" }).click();
+  await page.getByRole("button", { name: "Comfortable" }).click();
+  await expect(page.getByRole("heading", { name: "Try one more set?" })).toBeVisible();
+  await page.getByRole("button", { name: "Try it" }).click();
+  await page.getByRole("button", { name: "Open Day A workout" }).click();
+  await page.getByRole("button", { name: "Day B" }).click();
+  await page.reload();
+  await expect(page.getByText("6 sets of 8", { exact: true }).first()).toBeVisible();
+
+  await page.getByRole("link", { name: "Progress" }).click();
+  await page.getByLabel("New clean pull-up max").fill("31");
+  await page.getByRole("button", { name: "Record a retest" }).click();
+  await expect(page.getByText("30-rep milestone reached", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 entries", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Training" }).click();
+  await expect(page.getByText("21 / 15 / 15", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "About right" }).click();
+  await page.getByRole("button", { name: "Open Day B workout" }).click();
+  await expect(page.getByText("5 sets of 9", { exact: true })).toBeVisible();
 });
 
 test("two comfortable sessions create a persisted optional progression", async ({ page }) => {
