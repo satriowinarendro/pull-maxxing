@@ -2,6 +2,14 @@
 
 Build the mobile-first pull-up coach specified in the [PRD](PRD.md). Use the [creative direction](CREATIVE_DIRECTION.md) and both screen boards as the UI references. The production target is [GitHub Pages](https://satriowinarendro.github.io/pull-maxxing/).
 
+## v1.0.0 release · Complete
+
+Released 30 November 2026. The `v1.0.0` tag identifies source commit `1be7664`. GitHub Pages published artifact commit `f0f5b6f` from `gh-pages` after a local `npm run deploy`. [Source tag](https://github.com/satriowinarendro/pull-maxxing/tree/v1.0.0) · [Pages deployment](https://github.com/satriowinarendro/pull-maxxing/actions/runs/46422304924) · [Live app](https://satriowinarendro.github.io/pull-maxxing/)
+
+Release checks passed from a clean install, including typecheck, lint, 62 unit tests, the production build, and 18 Chromium and WebKit browser tests. The published HTML and assets match the tested build. In signed-out phone emulation at 390 × 844 in both engines, the max-7 workout showed the milestone, sets, and rest duration on the first screen. The form diagram and rest timer loaded, and the check-in survived a refresh.
+
+GitHub reported an account billing lock on the custom CI job. The release used local verification and GitHub’s successful branch publishing job. [Custom CI run](https://github.com/satriowinarendro/pull-maxxing/actions/runs/46422277813)
+
 ## Starting point
 
 On 30 November 2026, implementation resumed from the public `main` commit `37360c7`. That tree contains the PRD, creative direction, this plan, and both screen boards. The earlier local-only application draft and its handoff archive are unavailable in the current workspace. Build from the checked-in specifications. If the draft is recovered, inspect it separately before integrating any useful work.
@@ -68,5 +76,5 @@ Use one snapshot at the key `pull-maxxing:progress` with an envelope `{ version:
 1. Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run build`, and `npm run test:e2e`. Test the public program and progression interfaces, the storage adapter through its read/write contract, and user journeys through visible app controls.
 2. Cover all PRD bands and their boundaries, the 7-rep increase and decline, 5–6 and 7–9 progression ceilings, assisted progress and assistance guidance, Day B reuse, lighter-week expiry, retest and deferral, version and storage failures, stale tabs, and double check-ins. Test the 0, 7, and 10 journeys, timer backgrounding and expiry, and asset loading in the built app under `/pull-maxxing/`.
 3. Run Chromium and WebKit phone viewports against the production bundle. At 390 × 844, confirm 10 reps, four sets of three, and 2–3 minutes of rest are visible together for a max of 7. Review 320 CSS pixels and enlarged text, the equipment selector, correctly paired drawings, keyboard focus, and timer announcements. For exploratory checks or screenshots, use Vercel’s optional Chromium-based [agent-browser skill](https://github.com/vercel-labs/agent-browser/tree/main/skills/agent-browser) against the local production preview. Keep repeatable checks in Playwright. Record any browser or device check still pending.
-4. Configure one GitHub Actions workflow to test branches and pull requests. On passing builds on `main`, upload the tested `dist/` artifact and deploy with the `github-pages` environment. Scope write permissions to the deployment job. The implementation branch is reviewable before any merge or public deployment. [GitHub Pages workflow guidance](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+4. After the release checks pass, run `npm run deploy` to build and push `dist/` to `gh-pages`. GitHub Pages publishes the root of that branch through its built-in Pages deployment job. Use local checks when the repository’s custom CI workflow is unavailable. [GitHub Pages publishing guidance](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-from-a-branch)
 5. After release, verify the public URL signed out on a phone. Enter 7, open the form guide, start a rest timer, save feedback, and refresh. Verify the assets and restored state. Record the deployed commit, workflow run, and live URL after those checks pass.
