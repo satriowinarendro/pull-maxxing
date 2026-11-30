@@ -1,5 +1,7 @@
 # Pull Maxxing · Creative direction
 
+These boards document the released v1.0.0 design. For the whole-app watercolor redesign, use the [v1.1 creative direction and artwork](V1_1_CREATIVE_DIRECTION.md).
+
 A person walks up to the bar with a tested max of 7. They should be able to set their phone down knowing three things: their next milestone is 10, today is four sets of three, and they can rest two to three minutes between sets. Let that moment guide the layout.
 
 The [product requirements](PRD.md) define the training behavior. The [implementation plan and handoff](IMPLEMENTATION_PLAN.md) identify what exists, what needs work, and how to test it. The boards below are **screen mockups for implementation and review**. Their example numbers are real program examples. A successful build and device review are still required.

@@ -1,5 +1,7 @@
 # Pull-up milestone coach · Product requirements for v1
 
+For v1.1, use the [coaching and retest requirements](V1_1_PLAN.md) and [watercolor creative direction](V1_1_CREATIVE_DIRECTION.md). They extend the v1 behavior below with text reminders on Training and illustrated coaching in the full guide.
+
 See the [illustrated creative direction](CREATIVE_DIRECTION.md) for screen layouts, form illustration guidance, and visual acceptance checks. The [implementation plan](IMPLEMENTATION_PLAN.md) tracks delivery and verification.
 
 ## Product promise
