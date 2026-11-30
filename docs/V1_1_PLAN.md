@@ -1,6 +1,6 @@
 # Pull Maxxing v1.1 plan
 
-The agreed scope is better coaching for the existing exercises and an illustrated guide for preparing to retest. The workout program, rep standard, reminder schedule, and saved progress use the v1.0.0 contracts. Illustration style and art production belong to the separate v1.1 creative-direction pass. [v1 implementation plan](IMPLEMENTATION_PLAN.md)
+The agreed scope is better coaching for the existing exercises and an illustrated guide for preparing to retest. The workout program, rep standard, reminder schedule, and saved progress use the v1.0.0 contracts. This plan settles the content and technical handoff. The separate v1.1 creative-direction pass owns the illustrations, visual treatment, and style guide. [v1 implementation plan](IMPLEMENTATION_PLAN.md)
 
 ## Form guides and workout reminders
 
@@ -36,10 +36,68 @@ Add an illustrated **How to prepare** disclosure inside the existing retest card
 
 Use separate illustrations to distinguish the recovery window, the warm-up and rehearsal, and the strict rep standard. The uploaded coaching sources say when to retest and recommend good technique, with limited detail on test-day preparation. The recovery window and pre-test rest are practical defaults drawn from adult test protocols. The 5–10 minute dynamic warm-up comes from youth resistance-training guidance. [Uploaded references](../doc/references/) · [Adult pull-up test protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC7745895/) · [Timed pull-up test warm-up](https://pmc.ncbi.nlm.nih.gov/articles/PMC12925195/) · [NSCA youth position statement](https://www.nsca.com/globalassets/about/position-statements/position_stand_youth_resistance_training---2009.pdf)
 
-## Implementation and acceptance
+## Full-guide cue copy
 
-- Extend the existing exercise content with one list per movement and assistance option. Each entry carries a short reminder, full instruction, explanation, and separate illustration with meaningful alternative text. The workout card and full guide read from the same list.
-- Keep the preparation disclosure in the Progress retest card. Opening it leaves the input, reminder, history, and training day as they were. Keep the existing record and deferral actions available.
-- Verify all five guide options on a phone viewport. Each visible reminder has a matching full-guide cue. **View form** reaches the intended guide in one tap. The optional cue is labelled and appears only for strict and bar-assisted pull-ups.
-- Check that the max-7 milestone, sets, and rest remain visible in the first 390 × 844 viewport. At 320 CSS pixels with enlarged text, cues and controls wrap without horizontal scrolling. Check keyboard access and the meaning of each cue and prep step with images disabled.
-- Verify **How to prepare** before and after the due date. Check that saving a retest, deferring it, and restoring progress after refresh follow the existing v1 behavior.
+Use the short reminders above on Training. In the full guide, use the corresponding instruction and explanation below in the same order. Render the optional label from the cue record in both views. The art pass supplies a distinct illustration for each cue in its exercise and equipment context.
+
+| Guide and cue | Full instruction | Why |
+|---|---|---|
+| Strict · set shoulders | Begin with straight arms and a comfortable reach. Gently move your shoulders away from your ears as you start the pull. Let your shoulder blades move through the rep. | This gives you a controlled start at the bar. |
+| Strict · control the rep | Draw your elbows down as you pull. Keep your legs quiet, clear the bar with your chin, and lower smoothly until your arms are straight again. | A steady body and the same start and finish make clean reps easier to count. |
+| Foot · set up support | Place one foot on a stable step beneath the bar. Grip the bar, begin with straight arms, and gently move your shoulders away from your ears. | The step gives you a stable way to adjust how much help you use. |
+| Foot · move smoothly | Keep your foot on the step. Use enough pressure to pull up smoothly and lower to straight arms under control. | Keeping the same point of support helps you control both directions. |
+| Band · set up support | Check that the band is secure on the bar. Keep the same foot in the loop throughout the rep. | Keeping your foot supported gives you a more consistent setup. |
+| Band · control the rep | Start with straight arms and gently move your shoulders away from your ears. Keep your legs quiet as you pull up and lower under control. | A quiet body helps you use the band’s support without swinging. |
+| Machine · set up support | Grip the machine handles and settle your knees on the pad before starting. | Keeping your knees supported lets the pad help through the rep. |
+| Machine · pull | Draw your elbows down as you rise, using a smooth motion. | This gives you a clear direction for the pull. |
+| Machine · lower | Lower to straight arms with your knees still on the pad. | A controlled return gives each rep the same starting position. |
+| Row · set up support | Set the bar securely in its rack. Grip it with both hands and plant your heels. | The bar and floor give you two stable points of contact. |
+| Row · pull | Keep a straight line from shoulders to heels and draw your elbows back as your chest rises toward the bar. | A steady body keeps the movement focused on the row. |
+| Row · lower | Lower smoothly until your arms are straight, keeping your heels planted. | Returning under control gives each rep the same starting position. |
+| Strict, foot, and band · optional bar cue | Lightly imagine bending the ends of the bar down toward you. Keep the bar and your hands in place as you start the pull. | Some people find this helps them notice tension in their back. |
+
+## Architecture and file ownership
+
+Use the current React, TypeScript, Vite, and CSS structure. Keep this feature in presentation components and static copy. The existing workout rules, controller actions, time calculations, storage schema, and Vite base remain the contracts for integration.
+
+| Files | Implementation decision |
+|---|---|
+| `src/exerciseContent.ts` | Keep `exerciseContent(movement, assistance)` as the lookup for the five guide variants. Replace the single `cue` string with an ordered, readonly `cues` list. Each record has an `id` stable within that list, `reminder`, `instruction`, `why`, optional boolean `optional`, and an `illustration`. Set `optional` only on the last cue for strict, foot, and band. Share the optional cue copy across those three lists and supply each variant's own figure. Keep each guide’s setup and start/finish figure. |
+| `src/components/ExerciseCard.tsx` | After the existing targets, range, and rest instructions, render the reminders as a semantic list using the selected guide’s cue order. Prefix the optional item with visible **Optional** text. Replace the inline disclosure and thumbnail with one **View form** button that calls the existing `onOpenGuide(movement)`. Keep the first card’s rest timer below the cue area with its existing workout key. |
+| `src/App.tsx` and `src/components/FormGuideScreen.tsx` | Reuse `goToGuide` to select the movement and navigate to `#guide`. Keep `guideMovement` in App and use the existing saved assistance value for assisted guides. After a **View form** activation, focus the full-guide heading once after it renders. Use a transient ref in App to request focus and give the heading `id="form-guide-heading"` and `tabIndex={-1}`. Keep the three top-level hashes and the existing strict default when loading `#guide` directly. Mount the guide only while its tab is active. Keep Training and Progress mounted behind their existing hidden wrappers so navigation retains the timer and retest draft. |
+| `src/components/FormGuideScreen.tsx` and new `src/components/GuideFigure.tsx` | After the existing setup and start/finish pair, render the full list with the instruction, explanation, and one separate cue figure per item. Use the same optional label as Training and retain the existing pain cue. `GuideFigure` renders a native figure and image from `src`, meaningful `alt`, intrinsic `width` and `height`, with lazy loading. Use it for the new cue and prep drawings. Import new artwork from `src/assets/coaching/` and `src/assets/retest/` through Vite with `?no-inline` so the art is served as asset files. The creative-direction pass chooses the formats and dimensions. |
+| `src/components/ProgressScreen.tsx` and new `src/components/RetestPreparation.tsx` | Put the new component immediately after the retest form inside the card. Expanding it keeps the primary controls in place. It owns the fixed three-stage copy and renders a native `details` with summary **How to prepare** and an ordered list of stages. It starts closed and takes zero progress or action props. The form, reminder, and history keep their existing state and handlers. |
+| `src/styles.css` | Remove unused thumbnail and inline disclosure styles when their markup goes away. Keep the current reading order and focus support during the text pass. Apply the approved style guide in the visual pass. |
+
+## When to delegate and how to hand off
+
+At the start of requested implementation, the primary agent creates a feature branch from current `main`, reads this plan and the v1 release record, and assigns the bulk of the coding to **one `gpt-6-luna` subagent at `max` reasoning effort**. Use a fresh context with the checkout path, this plan, the owned files, the stage to deliver, and the acceptance checks in its prompt. The approved decisions in this plan are the implementation brief.
+
+| Stage | Subagent assignment | Primary agent responsibility |
+|---|---|---|
+| Text and behavior | Own the files in the architecture table and `e2e/training.spec.ts`. Build the shared cue data, direct guide link, and retest disclosure. Exercise the text flows against the production build. | Review the changes against the agreed scope and resolve any new product decision. The text pass can start while creative direction is being prepared. |
+| Art integration | Add the approved assets to the same data records, wire up the shared figure component, and finish the asset and accessibility checks. Pass one can use the text and existing start/finish figures until this stage adds the new drawings. | Own the separate creative-direction handoff and check the drawings with the approved references and style guide. |
+| Verification | Run the local checks below, fix regressions in the assigned files, and return the diff, exact commands and results, and any remaining blocker. | Check the integrated result and own GitHub changes, versioning, and deployment when release work is requested. |
+
+Keep one writer per file. Use a second, read-only subagent only for an independent source check or a bounded review that can run while the implementation owner works. Give it the exact question and require links or file evidence. Give implementation fixes back to the same Luna agent.
+
+## Skills to apply
+
+Load the installed skill for the stage at hand. In a fresh workspace, read the linked guide when the skill is unavailable locally.
+
+| Skill | When to use it |
+|---|---|
+| `vercel-composition-patterns` | Use while shaping the shared cue list and the guide and retest components. Keep the screens on the same content contract and use simple children and props. [Composition guidance](https://github.com/vercel-labs/agent-skills/tree/main/skills/composition-patterns) |
+| `vercel-react-best-practices` | Use during implementation and primary review. Keep retest and timer state local, preserve the mounted workout, and keep new guide illustration downloads off the workout card. [React guidance](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices) |
+| `tdd` | Use for the new behavior at the browser boundary. Add a failing assertion to the relevant journey, implement the behavior, and rerun it. Use the public controls, visible state, and saved progress restoration as the test seam. [TDD workflow](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd) |
+| `web-design-guidelines` | Use on the first integrated phone build and after applying the style guide. Check reading order, keyboard and focus, native controls, alt text, figure sizing, and enlarged text. [Web Interface Guidelines](https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines) |
+| `agent-browser` | Use optionally for exploratory Chromium checks against the local production preview, such as following **View form** and opening **How to prepare** by keyboard. Put repeatable coverage in Playwright and run both configured browsers. [Agent Browser](https://github.com/vercel-labs/agent-browser/tree/main/skills/agent-browser) |
+| `grill-me` | Reopen only when a new product decision genuinely changes the approved behavior. Locate answers in the repository or sources first and take the unresolved product decision to the user. [Grill-me](https://github.com/mattpocock/skills/tree/main/skills/productivity/grill-me) |
+
+## Verification and release
+
+1. Extend the max-7 journey in `e2e/training.spec.ts` to verify the three text reminders, no cue image in the exercise card, direct strict-guide navigation, and heading focus. Start the timer before opening the guide and return to the same unlogged workout. Keep the 390 × 844 assertions for the milestone, sets, and rest.
+2. Extend the max-0 journey to cover foot, band, and machine guidance and the row guide. Open each from its workout card and check the active help matches the movement and saved assistance. The optional bar cue appears only on strict, foot, and band. Extend the max-10 journey to check that opening the full guide from Day B and returning preserves that day and leaves the workout unlogged. Verify the separate figures load from the production subpath after art integration.
+3. Add one retest preparation journey using the browser clock to reach the existing due date. Open and close **How to prepare** before and after it becomes due, confirm an edited max stays in the input, defer the reminder, then save a retest and refresh. Keep the existing history-preservation test.
+4. Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run build`, and `npm run test:e2e` on Node 24. Use the existing Playwright preview under `/pull-maxxing/` with Chromium and WebKit. At 320 CSS pixels with enlarged text, check all new content wraps without horizontal scrolling. Check keyboard order and the instructions with images blocked.
+5. For release, the primary agent verifies the approved artwork and style, updates the package and lockfile with `npm version 1.1.0 --no-git-tag-version`, and runs the same checks against the release source. Use the existing `npm run deploy` command to publish the tested build to `gh-pages`. Follow the GitHub Pages run and verify the public guides and retest preparation in a signed-out phone viewport. Record the deployed artifact and tag the verified source `v1.1.0`. [v1 release path](IMPLEMENTATION_PLAN.md#verification-and-pages-release)
