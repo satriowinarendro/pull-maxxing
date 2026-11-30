@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" role="img" aria-labelledby="title desc">
+  <title id="title">Band-assisted pull-up, start and finish</title>
+  <desc id="desc">Side view of the same bar and band anchor. A band stays looped under one foot as it rises with the pull-up.</desc>
+  <defs>
+    <path id="bar" d="M30 34h120" fill="none" stroke="#858e7f" stroke-width="4" stroke-linecap="round"/>
+  </defs>
+  <path d="M180 12v156" stroke="#3d4638"/>
+  <use href="#bar"/>
+  <use href="#bar" x="180"/>
+  <g fill="none" stroke="#a4d65c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M96 34c5 5 6 25 6 41l-3 77q-2 15 9 15 11 0 10-15L105 45q-1-10-9-11Z"/>
+    <path transform="translate(180)" d="M96 34c7 4 7 13 7 25l-4 53q-2 14 9 14 11 0 10-14l-13-67q-1-10-9-11Z"/>
+  </g>
+  <g fill="none" stroke="#f1f3e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="81" cy="79" r="10"/>
+    <path d="m93 34-3 60v32l12 19 6 19H99M90 126l-12 19-2 20h-9"/>
+    <g transform="translate(180)">
+      <circle cx="81" cy="19" r="10"/>
+      <path d="m93 34 11 28-14-21-3 41 15 22 6 19h-9M87 82l-9 24-2 19h-9"/>
+    </g>
+  </g>
+  <path d="M96 34h7m173 0h7M101 166h12m168-41h12" stroke="#c3f96c" stroke-width="3" stroke-linecap="round"/>
+</svg>

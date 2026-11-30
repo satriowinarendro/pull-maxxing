@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" role="img" aria-labelledby="title desc">
+  <title id="title">Foot-supported pull-up, start and finish</title>
+  <desc id="desc">Side view of a straight-arm hang and a pull-up. One foot remains on the same stable step.</desc>
+  <defs>
+    <g id="setup" fill="none" stroke-linejoin="round">
+      <path d="M30 34h120" stroke="#858e7f" stroke-width="4" stroke-linecap="round"/>
+      <path d="M91 149h38v14H91z" stroke="#858e7f" stroke-width="3"/>
+      <path d="M92 149h36" stroke="#c3f96c" stroke-width="2"/>
+    </g>
+  </defs>
+  <path d="M180 12v156" stroke="#3d4638"/>
+  <use href="#setup"/>
+  <use href="#setup" x="180"/>
+  <g fill="none" stroke="#f1f3e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="81" cy="79" r="10"/>
+    <path d="m93 34-3 60v32l31-12-13 33H98M90 126l-11 20-1 23H69"/>
+    <g transform="translate(180)">
+      <circle cx="81" cy="19" r="10"/>
+      <path d="m93 34 11 28-14-21-3 41 18 32 3 33H98M87 82l-10 32v34H68"/>
+    </g>
+  </g>
+  <path d="M90 34h6m174 0h6" stroke="#c3f96c" stroke-width="5" stroke-linecap="round"/>
+</svg>

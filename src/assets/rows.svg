@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" role="img" aria-labelledby="title desc">
+  <title id="title">Inverted row, start and finish</title>
+  <desc id="desc">Side view of a straight body pulling toward a fixed low bar with heels planted on the floor in both poses.</desc>
+  <defs>
+    <g id="rack" fill="none" stroke="#858e7f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M27 155h135M120 43v112M91 59h29m-26 0v6"/>
+      <circle cx="91" cy="59" r="5" fill="#1c201a"/>
+    </g>
+  </defs>
+  <path d="M180 12v156" stroke="#3d4638"/>
+  <use href="#rack"/>
+  <use href="#rack" x="180"/>
+  <g fill="none" stroke="#f1f3e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="51" cy="99" r="9"/>
+    <path d="m59 104 7 5 80 44 10-6m-65-88-25 50"/>
+    <g transform="translate(180)">
+      <circle cx="77" cy="60" r="9"/>
+      <path d="m84 66 7 7 55 80 10-6m-65-88-19 22 19-8"/>
+    </g>
+  </g>
+  <path d="M88 59h6m174 0h6M141 155h10m170 0h10" stroke="#c3f96c" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

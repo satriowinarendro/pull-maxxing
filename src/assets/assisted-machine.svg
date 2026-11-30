@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" role="img" aria-labelledby="title desc">
+  <title id="title">Machine-assisted pull-up, start and finish</title>
+  <desc id="desc">Side view of fixed machine handles and a pad that moves up with supported knees.</desc>
+  <defs>
+    <g id="machine" fill="none" stroke="#858e7f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M48 164V34h82M34 164h104"/>
+      <path d="M61 44v107" stroke-width="2"/>
+    </g>
+  </defs>
+  <path d="M180 12v156" stroke="#3d4638"/>
+  <use href="#machine"/>
+  <use href="#machine" x="180"/>
+  <g fill="none" stroke="#858e7f" stroke-width="3" stroke-linejoin="round">
+    <path d="M61 149h69m-49-5h49v8H81z"/>
+    <path transform="translate(180)" d="M61 106h69m-49-5h49v8H81z"/>
+  </g>
+  <path d="M82 144h47m133-43h47" stroke="#c3f96c" stroke-width="2"/>
+  <g fill="none" stroke="#f1f3e9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="81" cy="75" r="10"/>
+    <path d="m94 34-4 55 2 25 13 28-23-5-6-6M89 94l-4 24 13 23"/>
+    <g transform="translate(180)">
+      <circle cx="81" cy="19" r="10"/>
+      <path d="m94 34 10 26-14-20 2 31 13 28-23-5-6-6M89 51l-4 24 13 23"/>
+    </g>
+  </g>
+  <path d="M90 34h7m173 0h7" stroke="#c3f96c" stroke-width="5" stroke-linecap="round"/>
+</svg>

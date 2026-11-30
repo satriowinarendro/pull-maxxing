@@ -1,0 +1,196 @@
+import type { Feedback, Progress, TrainingDay, Movement } from "../training/model";
+import { currentPrescription } from "../training/progress";
+import { isAlternatingPlan, isRetestDue } from "../training/model";
+import { DAY_NAMES, milestoneText, nextMilestone } from "../training/program";
+import { assistanceLabel } from "../exerciseContent";
+import { ExerciseCard } from "./ExerciseCard";
+import { OfferCard } from "./OfferCard";
+
+interface WorkoutScreenProps {
+  progress: Progress;
+  now: number;
+  onSwitchDay: (day: TrainingDay) => void;
+  onFeedback: (feedback: Feedback, workoutId: string, day: TrainingDay) => void;
+  onOpenWorkout: () => void;
+  onOpenGuide: (movement: Movement) => void;
+  onOpenProgress: () => void;
+  onAcceptOffer: (offerId: string) => void;
+  onDeclineOffer: (offerId: string) => void;
+  onDismissAssistance: () => void;
+}
+
+const feedbackOptions: { value: Feedback; label: string; detail: string }[] = [
+  { value: "comfortable", label: "Comfortable", detail: "About two clean reps left" },
+  { value: "about-right", label: "About right", detail: "A good level of effort" },
+  { value: "too-hard", label: "Too hard", detail: "The work was difficult today" },
+];
+
+function formatDate(timestamp: number): string {
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(timestamp);
+}
+
+function formatDateTime(timestamp: number): string {
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(timestamp);
+}
+
+function ConfirmedWorkout({ progress }: { progress: Progress }) {
+  const confirmation = progress.history.find((item) => item.id === progress.confirmedHistoryId);
+  if (!confirmation) return null;
+  return (
+    <section className="panel confirmation-card" aria-labelledby="confirmation-title">
+      <p className="eyebrow">Workout saved</p>
+      <h2 id="confirmation-title">{DAY_NAMES[confirmation.day]} · {formatDate(confirmation.completedAt)}</h2>
+      <p>Your check-in: <strong>{feedbackOptions.find((item) => item.value === confirmation.feedback)?.label}</strong></p>
+      {confirmation.feedback === "too-hard" && (
+        <p className="safety-cue">End a set when your range shortens or you need to kick. Stop if a movement causes pain.</p>
+      )}
+    </section>
+  );
+}
+
+export function WorkoutScreen({
+  progress,
+  now,
+  onSwitchDay,
+  onFeedback,
+  onOpenWorkout,
+  onOpenGuide,
+  onOpenProgress,
+  onAcceptOffer,
+  onDeclineOffer,
+  onDismissAssistance,
+}: WorkoutScreenProps) {
+  const currentWorkout = currentPrescription(progress, now);
+  const milestone = nextMilestone(progress.testedMax);
+  const alternating = isAlternatingPlan(progress);
+  const activeWorkout = progress.activeWorkout;
+  const activeLighterWeek = progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt;
+  const due = isRetestDue(progress, now);
+  const visibleOffers = progress.offers;
+
+  if (!currentWorkout || !activeWorkout) {
+    return (
+      <div className="screen-content">
+        <section className="milestone-heading">
+          <p className="eyebrow">Training</p>
+          <h1>{milestone === null ? "Milestone reached" : `Next milestone · ${milestoneText(progress.testedMax)}`}</h1>
+        </section>
+        <ConfirmedWorkout progress={progress} />
+        <section className="panel milestone-reached">
+          <p className="eyebrow">Tested max</p>
+          <h2>{progress.testedMax} clean {progress.testedMax === 1 ? "rep" : "reps"}</h2>
+          {milestone === null ? (
+            <>
+              <p>You reached the supported 25-rep milestone. Your workout history stays here, and you can record a new max from Progress.</p>
+              <button className="button" type="button" onClick={onOpenProgress}>Open Progress</button>
+            </>
+          ) : (
+            <>
+              <p>Your next workout is ready when you are.</p>
+              <button className="button button-primary" type="button" onClick={onOpenWorkout}>Open {DAY_NAMES[progress.activeDay]} workout</button>
+            </>
+          )}
+        </section>
+        {activeLighterWeek && <p className="status-note">Lighter week active until {formatDateTime(progress.lighterWeekEndsAt!)}. Your usual sets return then.</p>}
+        {visibleOffers.map((offer) => <OfferCard key={offer.id} offer={offer} progress={progress} onAccept={onAcceptOffer} onDecline={onDeclineOffer} />)}
+      </div>
+    );
+  }
+
+  return (
+    <div className="screen-content training-screen">
+      <header className="workout-intro">
+        <div className="workout-intro-title">
+          <p className="eyebrow">Today · {DAY_NAMES[activeWorkout.day]}</p>
+          <h1>Today’s workout</h1>
+        </div>
+        {alternating && (
+          <fieldset className="day-switcher">
+            <legend>Choose training day</legend>
+            {(["A", "B"] as const).map((day) => (
+              <button
+                key={day}
+                type="button"
+                className={activeWorkout.day === day ? "day-button is-selected" : "day-button"}
+                aria-pressed={activeWorkout.day === day}
+                onClick={() => onSwitchDay(day)}
+              >
+                {DAY_NAMES[day]}
+              </button>
+            ))}
+          </fieldset>
+        )}
+      </header>
+
+      <section className="milestone-strip">
+        <div>
+          <p className="eyebrow">Next milestone</p>
+          <h2>{milestoneText(progress.testedMax)}</h2>
+        </div>
+        <p className="tested-max-label">Tested max <strong>{progress.testedMax}</strong></p>
+      </section>
+      <p className="training-schedule">Aim for two nonconsecutive training days each week.</p>
+
+      {due && (
+        <aside className="retest-prompt">
+          <span>Ready to retest? It has been four weeks since your last test.</span>
+          <button className="text-button" type="button" onClick={onOpenProgress}>Open Progress</button>
+        </aside>
+      )}
+      {activeLighterWeek && (
+        <p className="status-note">Lighter week active until {formatDateTime(progress.lighterWeekEndsAt!)}. Your usual sets return then.</p>
+      )}
+      {progress.acceptedAssistance && (
+        <aside className="status-card">
+          <p className="eyebrow">Accepted assistance guidance</p>
+          <p>
+            Use {assistanceLabel(progress.acceptedAssistance.method).toLowerCase()} with a little {progress.acceptedAssistance.direction} help. Assisted work is now {progress.acceptedAssistance.targets.join(" / ")}.
+      </p>
+          <button className="text-button" type="button" onClick={onDismissAssistance}>Dismiss guidance</button>
+        </aside>
+      )}
+
+      {progress.testedMax === 2 && <p className="optional-single-guidance">If your first rep feels smooth, you can try 1–2 optional strict singles before assisted work.</p>}
+      <p className="warmup-reminder">Take a moment to warm up before your first set. It helps prepare your body for exercise and may reduce your risk of injury.</p>
+
+      <div className="exercise-list">
+        {currentWorkout.exercises.map((exercise, index) => (
+          <ExerciseCard
+            key={exercise.movement}
+            movement={exercise.movement}
+            targets={exercise.targets}
+            assistance={progress.assistance}
+            isFirst={index === 0}
+            workoutKey={`${activeWorkout.id}-${activeWorkout.day}`}
+            onOpenGuide={onOpenGuide}
+          />
+        ))}
+      </div>
+
+      <ConfirmedWorkout progress={progress} />
+
+      {visibleOffers.map((offer) => <OfferCard key={offer.id} offer={offer} progress={progress} onAccept={onAcceptOffer} onDecline={onDeclineOffer} />)}
+
+      {progress.activeWorkout && (
+        <section className="panel check-in" aria-labelledby="check-in-title">
+          <p className="eyebrow">Optional check-in</p>
+          <h2 id="check-in-title">How did it feel?</h2>
+          <p>Comfortable means you finished the prescribed work with good form and could have done about two more clean reps.</p>
+          <div className="feedback-grid">
+            {feedbackOptions.map((option) => (
+              <button
+                className="feedback-choice"
+                key={option.value}
+                type="button"
+                onClick={() => onFeedback(option.value, activeWorkout.id, activeWorkout.day)}
+              >
+                <strong>{option.label}</strong>
+                <span>{option.detail}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      </div>
+  );
+}
