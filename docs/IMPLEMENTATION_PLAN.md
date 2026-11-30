@@ -9,7 +9,7 @@ Create `satriowinarendro/pull-maxxing` as a **public repository from the first c
 | Area | Observed at pause |
 |---|---|
 | Repository | The local checkout is `/workspace/pull-maxxing`, branch `main`. Initial commits are `90d29a5` (PRD) and `ede9b81` (implementation plan). The design/handoff commit follows those two. Only documentation and its embedded illustrations belong in this delivery. |
-| Access and release | The user created the public [GitHub repository](https://github.com/satriowinarendro/pull-maxxing), and GitHub confirms the connected account owns it. The first documentation push was denied (HTTP 403), including a separate contents API attempt. The local branch is ready for upload once the connector can write to this repository. The application draft is still local and GitHub Pages publication is pending. |
+| Access and release | The public [GitHub repository](https://github.com/satriowinarendro/pull-maxxing) now contains the PRD, this plan, the creative direction, and both screen illustrations on `main`. The documentation upload completed after repository access was updated; latest docs commit: `b9b7827` (screen illustrations). App source remains local and excluded from these docs-only commits. GitHub Pages publication is pending. |
 | Skills and tooling | The three Vercel skills were installed for the current runtime user under `~/.agents/skills`. The Matt Pocock plugin was reported installed and enabled at v1.3.2. Node 24, npm dependencies, Vite’s project base, CI definitions, and Playwright configuration exist in the local worktree. A different machine needs its own user-level skills and dependency install. |
 | Local implementation draft | Uncommitted files include the React screens, baseline and progress state, workout rules, illustrated form guides, timer, storage adapter, initial tests, image/font assets, and Pages workflow. They exist in this workspace and are excluded from the documentation push. A fresh GitHub clone of the docs does not restore this draft. |
 | Verification | The early lint pass covered an incomplete tree. The two-minute timer constant is present in the current source. A complete green typecheck, build, unit suite, browser suite, visual review, and live-site smoke test are outstanding. Playwright browser binaries were downloaded, but local WebKit reported missing Linux libraries. |
@@ -62,7 +62,7 @@ Verify with `npx skills@latest ls --global --agent codex` and `codex plugin list
 
 ## 3. Publish the documents, then implement the app
 
-**Luna handles the first GitHub delivery.** Create the public repository and verify its owner and visibility. Commit the approved PRD, including its exact warm-up reminder, to `docs/PRD.md`. Commit this plan separately to `docs/IMPLEMENTATION_PLAN.md`. Fetch both files from `main` and return their links and commit SHAs in order.
+**Documentation delivery is complete.** The public repository contains `docs/PRD.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/CREATIVE_DIRECTION.md`, and the two illustrated screen boards under `docs/creative/`. The latest docs commit is `b9b7827`. Keep the application draft out of the docs-only delivery; begin implementation only when the user resumes it.
 
 Use React, strict TypeScript, Vite, and npm. Keep workout rules in plain TypeScript and browser persistence behind a small interface so a future mobile app can reuse them.
 
