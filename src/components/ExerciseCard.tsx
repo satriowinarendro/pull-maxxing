@@ -26,20 +26,15 @@ export function ExerciseCard({ movement, targets, assistance, isFirst, workoutKe
       {movement === "rows" && <p className="range-guidance">Target range: 6–10 reps. Keep the bar secure and use a range you can control.</p>}
       <p className="rest-guidance"><strong>Rest 2–3 minutes between sets.</strong> Take longer if you need it to repeat a clean set.</p>
 
-      <div className="exercise-cue-row">
-        <div>
-          <p className="exercise-cue">{content.cue}</p>
-          <details className="inline-guide">
-            <summary>View form</summary>
-            <div className="inline-guide-copy">
-              <p>{content.setup}</p>
-              <p>{content.cue}</p>
-              <button className="text-button" type="button" onClick={() => onOpenGuide(movement)}>Open full form guide</button>
-            </div>
-          </details>
-        </div>
-        <img className="cue-art" src={content.art} alt={content.alt} width="180" height="90" />
-      </div>
+      <ul className="cue-reminders" aria-label="Rep reminders">
+        {content.cues.map((cue) => (
+          <li key={cue.id}>
+            {cue.optional && <span className="optional-label">Optional · </span>}
+            {cue.reminder}
+          </li>
+        ))}
+      </ul>
+      <button className="text-button view-form-button" type="button" onClick={() => onOpenGuide(movement)}>View form</button>
 
       {isFirst && <RestTimer key={workoutKey} />}
     </article>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Feedback, HistoryEntry, Progress } from "../training/model";
 import { isRetestDue } from "../training/model";
 import { formatTargets, nextMilestone, parseMaxInput } from "../training/program";
+import { RetestPreparation } from "./RetestPreparation";
 
 interface ProgressScreenProps {
   progress: Progress;
@@ -97,11 +98,23 @@ export function ProgressScreen({ progress, now, onRetest, onDefer }: ProgressScr
         <form className="retest-form" onSubmit={submitRetest} noValidate>
           <label htmlFor="retest-max">New clean pull-up max</label>
           <div className="retest-entry-row">
-            <input id="retest-max" name="retest-max" type="text" inputMode="numeric" pattern="[0-9]*" value={raw} onChange={(event) => { setRaw(event.currentTarget.value); setError(null); }} aria-invalid={error ? "true" : undefined} aria-describedby={error ? "retest-error" : undefined} />
+          <input
+            id="retest-max"
+            name="retest-max"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="off"
+            value={raw}
+            onChange={(event) => { setRaw(event.currentTarget.value); setError(null); }}
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby={error ? "retest-error" : undefined}
+          />
             <button className="button button-primary" type="submit">Record a retest</button>
           </div>
           {error && <p id="retest-error" className="field-error" role="alert">{error}</p>}
         </form>
+        <RetestPreparation />
       </section>
 
       <section className="panel history-card" aria-labelledby="history-title">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BaselineScreen } from "./components/BaselineScreen";
 import { FormGuideScreen } from "./components/FormGuideScreen";
 import { Navigation, type AppTab } from "./components/Navigation";
@@ -90,6 +90,7 @@ export function App() {
   const now = useBoundaryClock(controller.progress);
   const [tab, setTab] = useState<AppTab>(() => tabFromHash(window.location.hash) ?? "training");
   const [guideMovement, setGuideMovement] = useState<Movement>("strict");
+  const focusGuideHeading = useRef(false);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -100,6 +101,12 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
+  useEffect(() => {
+    if (tab !== "guide" || !focusGuideHeading.current) return;
+    focusGuideHeading.current = false;
+    document.getElementById("form-guide-heading")?.focus();
+  }, [tab]);
+
   const goTo = (next: AppTab) => {
     setTab(next);
     if (window.location.hash !== `#${next}`) window.location.hash = next === "guide" ? "guide" : next;
@@ -107,6 +114,7 @@ export function App() {
 
   const goToGuide = (movement: Movement) => {
     setGuideMovement(movement);
+    focusGuideHeading.current = true;
     goTo("guide");
   };
 
@@ -129,8 +137,7 @@ export function App() {
       <a className="skip-link" href="#app-main">Skip to content</a>
       <header className="site-header">
         <a className="brand" href="#training" onClick={() => setTab("training")} aria-label="Pull Maxxing home">
-          <span className="brand-mark" aria-hidden="true"><i /><i /></span>
-          <span>PULL MAXXING</span>
+          <span>Pull Maxxing</span>
         </a>
         <Navigation active={tab} onNavigate={setTab} />
       </header>
@@ -177,14 +184,14 @@ export function App() {
                 onDefer={() => void controller.dispatch({ type: "DEFER_RETEST", now: Date.now() })}
               />
             </div>
-            <div hidden={tab !== "guide"}>
+            {tab === "guide" && (
               <FormGuideScreen
                 progress={progress}
                 movement={guideMovement}
                 onMovementChange={setGuideMovement}
                 onAssistanceChange={(method) => void controller.dispatch({ type: "SET_ASSISTANCE", method })}
               />
-            </div>
+            )}
           </>
         )}
       </main>

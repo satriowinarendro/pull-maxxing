@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import heroUrl from "../assets/hero.webp";
+import heroUrl from "../assets/first-visit.webp?no-inline";
 import { milestoneText, nextMilestone, parseMaxInput } from "../training/program";
 
 interface BaselineScreenProps {
@@ -30,14 +30,15 @@ export function BaselineScreen({ onSubmit }: BaselineScreenProps) {
 
   return (
     <div className="baseline-layout">
-      <section className="hero-panel" aria-label="Pull-up training">
-        <img src={heroUrl} alt="An athlete practicing a pull-up in a gym" width="1200" height="675" />
-        <div className="hero-shade" />
-        <div className="hero-copy">
-          <p className="eyebrow">Pull-up training</p>
-          <h1>Train for<br />your next rep.</h1>
-        </div>
-      </section>
+      <div className="hero-wrap">
+        <section className="hero-panel" aria-label="Pull-up training">
+          <img src={heroUrl} alt="" width="1200" height="800" />
+          <div className="hero-copy">
+            <p className="eyebrow">Pull-up training</p>
+            <h1>Train for<br />your next rep.</h1>
+          </div>
+        </section>
+      </div>
 
       <div className="baseline-column">
         <section className="panel baseline-card" aria-labelledby="baseline-title">
@@ -54,6 +55,7 @@ export function BaselineScreen({ onSubmit }: BaselineScreenProps) {
                   type="text"
                   inputMode="numeric"
                   pattern="[0-9]*"
+                  autoComplete="off"
                   value={raw}
                   onChange={(event) => { setRaw(event.currentTarget.value); setError(null); }}
                   aria-invalid={error ? "true" : undefined}
