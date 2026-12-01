@@ -5,3 +5,4 @@
 - Add a way to export and import workout progress.
 - Revisit the font choice; explore a typeface with more workout energy.
 - Regenerate the inverted-row illustration for “Keep your body in one line as your chest rises” and the Stable Foot Support illustrations; the current images feel AI generated.
+- Revisit the word “solo” in the app; its meaning is unclear.
