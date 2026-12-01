@@ -1,7 +1,7 @@
 # Future ideas
 
 - Review whether scapular pull-ups and negative (eccentric) pull-ups belong in the early-rep movement list; check the reference transcripts.
-- Rework the visual style using the supplied Street Fighter wordmark and artwork as references for typography and energetic art; revisit whether a light/dark mode switch is needed.
+- Rework the visual style using the supplied [Street Fighter lettering and artwork references](creative/references/street-fighter/README.md); revisit whether a light/dark mode switch is needed.
 - Add a way to export and import workout progress.
 - Regenerate the inverted-row illustration for “Keep your body in one line as your chest rises” and the Stable Foot Support illustrations; the current images feel AI generated.
 - Revisit the word “solo” in the app; its meaning is unclear.
