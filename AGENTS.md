@@ -25,6 +25,8 @@ Pull Maxxing is a mobile-first React, TypeScript, and Vite app that turns a test
 
 ## Deploy
 
+Run release checks locally. Publish a release by running the deploy command manually.
+
 1. Use the verified release commit on `main`. Run the release checks in the [implementation plan](docs/IMPLEMENTATION_PLAN.md#verification-and-pages-release).
 2. Run `npm run deploy` from the repository root. It builds `dist/` and pushes it to `gh-pages`. GitHub Pages serves that branch from its root. The Vite base is `/pull-maxxing/`, and app tabs use hash navigation.
 3. Wait for the built-in Pages publishing run to succeed and confirm the public URL serves the new build. [Live app](https://satriowinarendro.github.io/pull-maxxing/)
