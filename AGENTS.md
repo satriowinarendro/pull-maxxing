@@ -7,6 +7,7 @@ Pull Maxxing is a mobile-first React, TypeScript, and Vite app that turns a test
 | Read | When |
 | --- | --- |
 | [Product requirements](docs/PRD.md) | Changing training rules, milestones, saved progress, or the original user flows. |
+| [v1.2 implementation plan](docs/V1_2_IMPLEMENTATION_PLAN.md) | Implementing Varsity Ink, beginner technique practice, history, and progress backups. |
 | [v1.1 plan](docs/V1_1_PLAN.md) | Changing the form guides, workout cues, or retest preparation. It covers copy, component ownership, and acceptance checks. |
 | [v1.1 creative direction](docs/V1_1_CREATIVE_DIRECTION.md) | Changing the current watercolor UI, typography, responsive layout, or illustrations. The screen boards are under [creative](docs/creative/v1.1/). |
 | [Original creative direction](docs/CREATIVE_DIRECTION.md) | Looking up the v1 design or its original screen boards. |
