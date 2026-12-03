@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
-import type { Feedback, HistoryEntry, Progress } from "../training/model";
+import type { HistoryEntry, Progress } from "../training/model";
 import { isRetestDue } from "../training/model";
+import { feedbackLabel, movementLabel } from "../training/labels";
 import { FINAL_MILESTONE, formatTargets, nextMilestone, parseMaxInput } from "../training/program";
 import { RetestPreparation } from "./RetestPreparation";
 
@@ -12,12 +13,6 @@ interface ProgressScreenProps {
 }
 
 type HistoryFilter = "all" | "retests";
-
-const feedbackLabel: Record<Feedback, string> = {
-  comfortable: "Comfortable",
-  "about-right": "About right",
-  "too-hard": "Too hard",
-};
 
 function dateLabel(timestamp: number, includeYear = false): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -54,10 +49,9 @@ function HistoryCard({ entry }: { entry: HistoryEntry }) {
         <span className={`feedback-tag feedback-${entry.feedback}`}>{feedbackLabel[entry.feedback]}</span>
       </div>
       {entry.exercises.map((exercise) => {
-        const name = exercise.movement === "strict" ? "Strict pull-ups" : exercise.movement === "assisted" ? "Assisted pull-ups" : "Inverted rows";
         return (
           <p className="history-work" key={`${entry.id}-${exercise.movement}`}>
-            <span>{name}</span>
+            <span>{movementLabel[exercise.movement]}</span>
             <strong>{formatTargets(exercise.sets)}</strong>
           </p>
         );

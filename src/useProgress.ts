@@ -240,13 +240,11 @@ export function useProgress(): ProgressController {
     const currentSessionSnapshot = latest.health === "session-only" && latest.snapshot ? JSON.stringify(latest.snapshot) : null;
     if (currentSessionSnapshot !== expectedSessionSnapshot) {
       const message = "Progress changed after this preview. Review the updated replacement summary and confirm again.";
-      setView((current) => ({ ...current, message }));
       return { ok: false, message, changed: true, raw: latest.raw, sessionSnapshot: currentSessionSnapshot };
     }
     if (latest.raw !== expectedRaw) {
       const message = "Saved progress changed after this preview. Review the updated replacement summary and confirm again.";
-      setView({ ...latest, message });
-      return { ok: false, message, changed: true, raw: latest.raw, sessionSnapshot: latest.health === "session-only" ? JSON.stringify(latest.snapshot) : null };
+      return { ok: false, message, changed: true, raw: latest.raw, sessionSnapshot: currentSessionSnapshot };
     }
     const storage = browserStorage();
     if (!storage) return { ok: false, message: "Saved progress could not be restored in this browser. Keep the selected backup and try again." };
@@ -254,15 +252,15 @@ export function useProgress(): ProgressController {
     try {
       const result = await restoreSnapshot(storage, imported, expectedRaw, lockManager());
       if (result.status === "restored") {
-      setView({ health: "ready", snapshot: result.snapshot, message: "Progress restored.", invalidRaw: null, raw: serialized(result.snapshot) });
+        setView({ health: "ready", snapshot: result.snapshot, message: null, invalidRaw: null, raw: serialized(result.snapshot) });
         return { ok: true };
       }
       if (result.status === "changed") {
         const message = "Saved progress changed after this preview. Review the updated replacement summary and confirm again.";
         const latestAfterRead = currentView.current;
         const restoredContext = latestAfterRead.health === "session-only" && latestAfterRead.snapshot
-          ? { ...latestAfterRead, raw: result.current.raw, message }
-          : { ...viewFromRead(result.current), message };
+          ? { ...latestAfterRead, raw: result.current.raw }
+          : viewFromRead(result.current);
         setView(restoredContext);
         return {
           ok: false,
@@ -272,7 +270,6 @@ export function useProgress(): ProgressController {
           sessionSnapshot: restoredContext.health === "session-only" && restoredContext.snapshot ? JSON.stringify(restoredContext.snapshot) : null,
         };
       }
-      setView((current) => ({ ...current, message: result.message }));
       return { ok: false, message: result.message };
     } finally {
       pendingRestore.current = false;

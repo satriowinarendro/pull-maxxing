@@ -1,6 +1,9 @@
-import { useRef, useState, type ChangeEvent } from "react";
-import type { Snapshot } from "../training/model";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import type { Snapshot, WorkoutEntry } from "../training/model";
+import { feedbackLabel, movementLabel } from "../training/labels";
+import { formatTargets } from "../training/program";
 import { decodeSnapshotJSON } from "../storage";
+import type { ProgressController } from "../useProgress";
 
 const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
@@ -12,21 +15,16 @@ interface BackupPreview {
 }
 
 interface ProgressBackupProps {
+  available: boolean;
   currentSnapshot: Snapshot | null;
   currentRaw: string | null;
   sessionOnly: boolean;
-  onRestore: (snapshot: Snapshot, expectedRaw: string | null, expectedSessionSnapshot: string | null) => Promise<{
-    ok: boolean;
-    message?: string;
-    changed?: boolean;
-    raw?: string | null;
-    sessionSnapshot?: string | null;
-  }>;
+  onRestore: ProgressController["restore"];
 }
 
-function dateLabel(timestamp: number): string {
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(timestamp);
-}
+type BackupToast = { kind: "success" | "error"; message: string };
+
+const dateFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 function dateStamp(now: Date): string {
   const year = now.getFullYear();
@@ -35,49 +33,143 @@ function dateStamp(now: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function counts(snapshot: Snapshot): { workouts: number; retests: number } {
-  return snapshot.progress.history.reduce((total, entry) => {
-    if (entry.kind === "retest") total.retests += 1;
-    else total.workouts += 1;
-    return total;
-  }, { workouts: 0, retests: 0 });
+function summarize(snapshot: Snapshot) {
+  let workouts = 0;
+  let retests = 0;
+  let latest: WorkoutEntry | null = null;
+  for (const entry of snapshot.progress.history) {
+    if (entry.kind === "retest") {
+      retests += 1;
+    } else {
+      workouts += 1;
+      if (!latest || entry.completedAt > latest.completedAt) latest = entry;
+    }
+  }
+  return { workouts, retests, latest };
 }
 
-function exportSnapshot(snapshot: Snapshot): boolean {
+function BackupSummary({ label, snapshot, empty }: {
+  label: string;
+  snapshot: Snapshot | null;
+  empty?: string;
+}) {
+  const summary = snapshot ? summarize(snapshot) : null;
+  const latest = summary?.latest;
+  return (
+    <section className="backup-summary" aria-label={label}>
+      <h3>{label}</h3>
+      {snapshot && summary ? (
+        <>
+          <dl className="backup-facts">
+            <div><dt>Tested max</dt><dd>{snapshot.progress.testedMax}</dd></div>
+            <div><dt>Test date</dt><dd>{dateFormatter.format(snapshot.progress.testedAt)}</dd></div>
+            <div><dt>Workouts</dt><dd>{summary.workouts}</dd></div>
+            <div><dt>Retests</dt><dd>{summary.retests}</dd></div>
+          </dl>
+          <div className="backup-latest">
+            <h4>Latest workout</h4>
+            {latest ? (
+              <>
+                <p>{dateFormatter.format(latest.completedAt)}</p>
+                <p>Check-in <strong>{feedbackLabel[latest.feedback]}</strong></p>
+                {latest.exercises.length > 0 && (
+                  <ul>
+                    {latest.exercises.map((exercise, index) => (
+                      <li key={`${exercise.movement}-${index}`}>
+                        <span>{movementLabel[exercise.movement]}</span>
+                        <strong>{formatTargets(exercise.sets)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : <p>No workouts logged yet.</p>}
+          </div>
+        </>
+      ) : <p>{empty}</p>}
+    </section>
+  );
+}
+
+function exportSnapshot(snapshot: Snapshot) {
+  const objectUrl = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" }));
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = `pull-maxxing-progress-${dateStamp(new Date())}.json`;
+  anchor.hidden = true;
+  document.body.append(anchor);
   try {
-    const objectUrl = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" }));
-    const anchor = document.createElement("a");
-    anchor.href = objectUrl;
-    anchor.download = `pull-maxxing-progress-${dateStamp(new Date())}.json`;
-    anchor.style.display = "none";
-    document.body.append(anchor);
     anchor.click();
+  } finally {
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    return true;
-  } catch {
-    return false;
   }
 }
 
-export function ProgressBackup({ currentSnapshot, currentRaw, sessionOnly, onRestore }: ProgressBackupProps) {
-  const input = useRef<HTMLInputElement>(null);
+function Toast({ toast, onDismiss }: { toast: BackupToast | null; onDismiss: () => void }) {
+  return (
+    <div className={toast ? `backup-toast backup-toast--${toast.kind}` : "sr-only"}>
+      <div role="status">{toast?.kind === "success" ? toast.message : ""}</div>
+      <div role="alert">{toast?.kind === "error" ? toast.message : ""}</div>
+      {toast && <button type="button" className="backup-toast-dismiss" onClick={onDismiss} aria-label="Dismiss backup notification">×</button>}
+    </div>
+  );
+}
+
+export function ProgressBackup({ available, currentSnapshot, currentRaw, sessionOnly, onRestore }: ProgressBackupProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const returnFocus = useRef(false);
   const readSequence = useRef(0);
+  const restoring = useRef(false);
+  const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [toast, setToast] = useState<BackupToast | null>(null);
   const [pending, setPending] = useState(false);
+  const comparing = preview !== null;
+
+  useEffect(() => {
+    if (toast?.kind !== "success") return;
+    const timer = window.setTimeout(() => setToast(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useLayoutEffect(() => {
+    if (open && comparing) title.current?.focus();
+  }, [open, comparing]);
+
+  useLayoutEffect(() => {
+    if (open || !returnFocus.current) return;
+    returnFocus.current = false;
+    if (available) trigger.current?.focus({ preventScroll: true });
+    else document.getElementById("app-main")?.focus({ preventScroll: true });
+  }, [open, available]);
+
+  const openSheet = () => {
+    setToast(null);
+    dialog.current?.showModal();
+    setOpen(true);
+    title.current?.focus();
+  };
+
+  const closeSheet = () => {
+    readSequence.current += 1;
+    returnFocus.current = true;
+    setPreview(null);
+    setOpen(false);
+    dialog.current?.close();
+  };
 
   const selectFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const sequence = ++readSequence.current;
     const file = event.currentTarget.files?.[0];
-    if (input.current) input.current.value = "";
-    setPreview(null);
-    setError(null);
-    setNotice(null);
+    event.currentTarget.value = "";
     if (!file) return;
+    setToast(null);
     if (file.size > MAX_BACKUP_BYTES) {
-      setError("Choose a backup smaller than 5 MiB.");
+      setToast({ kind: "error", message: "Choose a backup of 5 MiB or less." });
       return;
     }
     const expectedSessionSnapshot = sessionOnly && currentSnapshot ? JSON.stringify(currentSnapshot) : null;
@@ -85,96 +177,112 @@ export function ProgressBackup({ currentSnapshot, currentRaw, sessionOnly, onRes
       const decoded = decodeSnapshotJSON(await file.text());
       if (sequence !== readSequence.current) return;
       if (decoded.status !== "valid") {
-        setError(decoded.message);
+        setToast({ kind: "error", message: decoded.message });
         return;
       }
-      setPreview({
-        snapshot: decoded.snapshot,
-        fileName: file.name,
-        expectedRaw: currentRaw,
-        expectedSessionSnapshot,
-      });
+      setPreview({ snapshot: decoded.snapshot, fileName: file.name, expectedRaw: currentRaw, expectedSessionSnapshot });
     } catch {
-      if (sequence !== readSequence.current) return;
-      setError("This file could not be read. Choose a readable JSON backup and try again.");
+      if (sequence === readSequence.current) {
+        setToast({ kind: "error", message: "Couldn’t read the file. Choose a readable JSON backup and try again." });
+      }
     }
   };
 
-  const cancel = () => {
-    readSequence.current += 1;
-    setPreview(null);
-    setError(null);
-    setNotice(null);
-    if (input.current) input.current.value = "";
+  const download = () => {
+    if (!currentSnapshot) return;
+    try {
+      exportSnapshot(currentSnapshot);
+      setToast({ kind: "success", message: "Backup download started." });
+    } catch {
+      setToast({ kind: "error", message: "Couldn’t download your backup. Try again." });
+    }
   };
 
   const restore = async () => {
-    if (!preview) return;
+    if (!preview || restoring.current) return;
+    restoring.current = true;
     setPending(true);
-    setError(null);
-    setNotice(null);
-    const result = await onRestore(preview.snapshot, preview.expectedRaw, preview.expectedSessionSnapshot);
-    setPending(false);
-    if (result.ok) {
-      setPreview(null);
-      if (input.current) input.current.value = "";
-      setNotice(null);
-    } else {
-      setError(result.message ?? "Progress could not be restored. Keep the selected backup and try again.");
-      if (result.changed) {
-        setPreview((current) => current ? {
-          ...current,
-          expectedRaw: result.raw ?? null,
-          expectedSessionSnapshot: result.sessionSnapshot ?? null,
-        } : current);
+    setToast(null);
+    try {
+      const result = await onRestore(preview.snapshot, preview.expectedRaw, preview.expectedSessionSnapshot);
+      if (result.ok) {
+        closeSheet();
+        setToast({ kind: "success", message: "Progress restored." });
+      } else {
+        setToast({ kind: "error", message: result.message ?? "Couldn’t restore progress. Try again." });
+        if (result.changed) {
+          setPreview({
+            ...preview,
+            expectedRaw: result.raw ?? null,
+            expectedSessionSnapshot: result.sessionSnapshot ?? null,
+          });
+        }
       }
+    } catch {
+      setToast({ kind: "error", message: "Couldn’t restore progress. Try again." });
+    } finally {
+      restoring.current = false;
+      setPending(false);
     }
   };
 
-  const previewCounts = preview ? counts(preview.snapshot) : null;
-  const currentCounts = currentSnapshot ? counts(currentSnapshot) : null;
   const replacing = currentSnapshot !== null || currentRaw !== null;
-
   return (
-    <section className="panel backup-card" aria-labelledby="backup-title">
-      <p className="eyebrow">Local file</p>
-      <h2 id="backup-title">Progress backup</h2>
-      {currentSnapshot && (
-        <button className="button" type="button" onClick={() => {
-          setError(null);
-          setNotice(exportSnapshot(currentSnapshot) ? "Backup download started." : "Backup could not be downloaded in this browser.");
-        }}>
-          Export current progress
-        </button>
-      )}
-      <div className="backup-import">
-        <label htmlFor="backup-file">Choose a progress backup (JSON, up to 5 MiB)</label>
-        <input ref={input} id="backup-file" name="backup-file" type="file" accept=".json,application/json" disabled={pending} onChange={(event) => void selectFile(event)} />
-      </div>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      {notice && <p className="backup-notice" role="status" aria-live="polite">{notice}</p>}
-      {preview && previewCounts && (
-        <div className="backup-preview" aria-label="Backup preview">
-          <h3>Backup ready</h3>
-          <p><strong>{preview.fileName}</strong></p>
-          <p>Tested max: {preview.snapshot.progress.testedMax} · Test date: {dateLabel(preview.snapshot.progress.testedAt)}</p>
-          <p>{previewCounts.workouts} {previewCounts.workouts === 1 ? "workout" : "workouts"} · {previewCounts.retests} {previewCounts.retests === 1 ? "retest" : "retests"}</p>
-          {currentSnapshot && currentCounts && (
-            <p className="backup-replacement-summary">
-              Your current progress (max {currentSnapshot.progress.testedMax}, {currentCounts.workouts} {currentCounts.workouts === 1 ? "workout" : "workouts"}, {currentCounts.retests} {currentCounts.retests === 1 ? "retest" : "retests"}) will be replaced.
-            </p>
-          )}
-          {!currentSnapshot && currentRaw !== null && (
-            <p className="backup-replacement-summary">Unreadable saved data will be replaced by this backup.</p>
-          )}
-          <div className="button-row">
-            <button className="button button-primary" type="button" disabled={pending} onClick={() => void restore()}>
-              {pending ? "Restoring…" : replacing ? "Replace saved progress" : "Restore progress"}
+    <>
+      <section className="panel backup-card backup-location" aria-labelledby="backup-title" hidden={!available}>
+        <h2 id="backup-title">Progress backup</h2>
+        <button ref={trigger} className="button" type="button" onClick={openSheet}>Manage progress backups</button>
+      </section>
+      <dialog
+        className="backup-sheet"
+        ref={dialog}
+        aria-labelledby="backup-sheet-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!restoring.current) closeSheet();
+        }}
+      >
+        <div className="backup-sheet-content">
+          <header className="backup-sheet-header">
+            <h2 id="backup-sheet-title" ref={title} tabIndex={-1}>{preview ? "Review backup" : "Progress backups"}</h2>
+            <button className="button" type="button" onClick={closeSheet} disabled={pending}>
+              {preview ? "Cancel" : "Close"}
             </button>
-            <button className="button" type="button" disabled={pending} onClick={cancel}>Cancel</button>
+          </header>
+          <div className="backup-sheet-body">
+            {preview ? (
+              <>
+                <p className="backup-file-name">{preview.fileName}</p>
+                {replacing && <p>Restoring this file replaces the progress on this device.</p>}
+                <div className="backup-comparison">
+                  <BackupSummary label="Before · Current progress" snapshot={currentSnapshot} empty={currentRaw === null ? "No saved progress on this device." : "Saved progress couldn’t be read."} />
+                  <BackupSummary label="After · From backup" snapshot={preview.snapshot} />
+                </div>
+              </>
+            ) : (
+              <div className="backup-import">
+                <button className="button button-primary" type="button" aria-describedby="backup-file-hint" onClick={() => fileInput.current?.click()}>
+                  Choose backup file
+                </button>
+                <p id="backup-file-hint">JSON files up to 5 MiB.</p>
+                <input ref={fileInput} name="backup-file" type="file" accept=".json,application/json" hidden onChange={(event) => void selectFile(event)} />
+              </div>
+            )}
           </div>
+          {(currentSnapshot || preview) && (
+            <div className="backup-sheet-actions">
+              {currentSnapshot && <button className="button" type="button" onClick={download} disabled={pending}>Export current progress</button>}
+              {preview && (
+                <button className="button button-primary" type="button" disabled={pending} onClick={() => void restore()}>
+                  {pending ? "Restoring…" : replacing ? "Replace saved progress" : "Restore progress"}
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      )}
-    </section>
+        {open && <Toast toast={toast} onDismiss={() => { setToast(null); title.current?.focus(); }} />}
+      </dialog>
+      {!open && <Toast toast={toast} onDismiss={() => setToast(null)} />}
+    </>
   );
 }

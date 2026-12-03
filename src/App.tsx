@@ -194,14 +194,13 @@ export function App() {
             )}
           </>
         )}
-        <div className="backup-location" hidden={!(controller.health === "invalid" || tab === "progress" || (progress === null && tab === "training"))}>
-          <ProgressBackup
-            currentSnapshot={controller.snapshot}
-            currentRaw={controller.raw}
-            sessionOnly={controller.health === "session-only"}
-            onRestore={controller.restore}
-          />
-        </div>
+        <ProgressBackup
+          available={controller.health !== "loading" && (controller.health === "invalid" || tab === "progress" || (progress === null && tab === "training"))}
+          currentSnapshot={controller.snapshot}
+          currentRaw={controller.raw}
+          sessionOnly={controller.health === "session-only"}
+          onRestore={controller.restore}
+        />
       </main>
 
     </div>

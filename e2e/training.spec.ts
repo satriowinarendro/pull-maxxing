@@ -316,11 +316,18 @@ test("history filters survive retests and backups can replace saved progress", a
 
   const backupJson = await page.evaluate(() => localStorage.getItem("pull-maxxing:progress"));
   expect(backupJson).not.toBeNull();
+  const manageBackups = page.getByRole("button", { name: "Manage progress backups" });
+  const sheet = page.getByRole("dialog");
+  await manageBackups.click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export current progress" }).click(),
+    sheet.getByRole("button", { name: "Export current progress" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^pull-maxxing-progress-\d{4}-\d{2}-\d{2}\.json$/);
+  await expect(sheet.getByRole("status")).toHaveText("Backup download started.");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(manageBackups).toBeFocused();
 
   await page.getByRole("button", { name: "Max retests" }).click();
   await expect(page.getByText("No max retests recorded yet.")).toBeVisible();
@@ -329,21 +336,39 @@ test("history filters survive retests and backups can replace saved progress", a
   await expect(page.getByRole("button", { name: /Max retests/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Milestone crossed: 10 clean pull-ups")).toBeVisible();
   await expect(page.getByText("1 entry", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Training" }).click();
+  await page.getByRole("button", { name: "Too hard" }).click();
+  await page.getByRole("link", { name: "Progress" }).click();
 
   const backupFile = {
     name: "pull-maxxing-progress-backup.json",
     mimeType: "application/json",
     buffer: Buffer.from(backupJson!),
   };
-  await page.getByLabel("Choose a progress backup (JSON, up to 5 MiB)").setInputFiles(backupFile);
-  await expect(page.getByRole("heading", { name: "Backup ready" })).toBeVisible();
-  await expect(page.getByText(/Tested max: 7/)).toBeVisible();
-  await expect(page.getByText(/Your current progress \(max 10, 1 workout, 1 retest\) will be replaced\./)).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await manageBackups.click();
+  const [fileChooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    sheet.getByRole("button", { name: "Choose backup file" }).click(),
+  ]);
+  await fileChooser.setFiles(backupFile);
+  await expect(sheet).toHaveAccessibleName("Review backup");
+  const before = sheet.getByRole("region", { name: "Before · Current progress" });
+  const after = sheet.getByRole("region", { name: "After · From backup" });
+  await expect(before.getByText("10", { exact: true })).toBeVisible();
+  await expect(before.getByText("Strict pull-ups", { exact: true })).toBeVisible();
+  await expect(before.getByText("7 / 5 / 5", { exact: true })).toBeVisible();
+  await expect(before.getByText("Too hard", { exact: true })).toBeVisible();
+  await expect(after.getByText("7", { exact: true })).toBeVisible();
+  await expect(after.getByText("Strict pull-ups", { exact: true })).toBeVisible();
+  await expect(after.getByText("4 sets of 3", { exact: true })).toBeVisible();
+  await expect(after.getByText("About right", { exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".max-display")).toHaveText("10");
 
-  await page.getByLabel("Choose a progress backup (JSON, up to 5 MiB)").setInputFiles(backupFile);
-  await page.getByRole("button", { name: "Replace saved progress" }).click();
+  await manageBackups.click();
+  await sheet.locator("input[type=file]").setInputFiles(backupFile);
+  await sheet.getByRole("button", { name: "Replace saved progress" }).click();
+  await expect(sheet).toBeHidden();
   await expect(page.locator(".max-display")).toHaveText("7");
   await expect(page.getByRole("status").filter({ hasText: "Progress restored." })).toBeVisible();
   await expect(page.getByRole("button", { name: /Max retests/ })).toHaveAttribute("aria-pressed", "true");
@@ -352,7 +377,7 @@ test("history filters survive retests and backups can replace saved progress", a
   await expect(page.getByText("Working toward 10 clean pull-ups")).toBeVisible();
 });
 
-test("a backup restores before setup and invalid imports stay local with an inline error", async ({ page }) => {
+test("a backup restores before setup and invalid imports show an error toast", async ({ page }) => {
   await enterMax(page, 4);
   const backupJson = await page.evaluate(() => localStorage.getItem("pull-maxxing:progress"));
   expect(backupJson).not.toBeNull();
@@ -361,11 +386,15 @@ test("a backup restores before setup and invalid imports stay local with an inli
   await expect(page.getByRole("heading", { name: "Set your baseline" })).toBeVisible();
 
   const backupFile = { name: "restore.json", mimeType: "application/json", buffer: Buffer.from(backupJson!) };
-  const fileInput = page.getByLabel("Choose a progress backup (JSON, up to 5 MiB)");
+  await page.getByRole("button", { name: "Manage progress backups" }).click();
+  const sheet = page.getByRole("dialog");
+  const fileInput = sheet.locator("input[type=file]");
   await fileInput.setInputFiles({ name: "invalid.json", mimeType: "application/json", buffer: Buffer.from("{") });
-  await expect(page.getByRole("alert")).toContainText("not valid JSON");
+  await expect(sheet.getByRole("alert")).toContainText("not valid JSON");
   await fileInput.setInputFiles(backupFile);
-  await page.getByRole("button", { name: "Restore progress" }).click();
+  await expect(sheet.getByText("No saved progress on this device.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Restore progress" }).click();
+  await expect(sheet).toBeHidden();
   await expect(page.getByRole("link", { name: "Progress" })).toBeVisible();
   await page.getByRole("link", { name: "Progress" }).click();
   await expect(page.locator(".max-display")).toHaveText("4");
