@@ -6,9 +6,10 @@ import type {
   Prescription,
   Progress,
   TrainingDay,
+  WorkoutTarget,
 } from "./model";
 import { isAlternatingPlan, prescriptionFor } from "./model";
-import { initialDay, initialPrescriptions, lighterPrescription, nextEasierOffer, nextHarderOffer } from "./program";
+import { initialDay, initialPrescriptions, lighterPrescription, MILESTONE_SEQUENCE, nextEasierOffer, nextHarderOffer, nextMilestone } from "./program";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -53,7 +54,7 @@ export type TrainingAction =
   | { type: "DECLINE_OFFER"; offerId: string }
   | { type: "DISMISS_ASSISTANCE" }
   | { type: "DEFER_RETEST"; now: number }
-  | { type: "RETEST"; max: number; now: number; workoutId: string };
+  | { type: "RETEST"; max: number; now: number; workoutId: string; historyId: string };
 
 function removeDayOffer(offers: Offer[], day: TrainingDay): Offer[] {
   return offers.filter((offer) => offer.kind === "lighter-week" || offer.day !== day);
@@ -81,8 +82,10 @@ function makeHistoryEntry(
   prescription: Prescription,
   input: Extract<TrainingAction, { type: "CHECK_IN" }>,
   wasLighterWeek: boolean,
+  testedMax: number,
 ): HistoryEntry {
   return {
+    kind: "workout",
     id: input.historyId,
     workoutId: input.workoutId,
     completedAt: input.now,
@@ -90,7 +93,13 @@ function makeHistoryEntry(
     feedback: input.feedback,
     exercises: prescription.exercises.map(({ movement, targets }) => ({ movement, sets: [...targets] })),
     wasLighterWeek,
+    target: workoutTarget(testedMax),
   };
+}
+
+function workoutTarget(testedMax: number): WorkoutTarget {
+  const milestone = nextMilestone(testedMax);
+  return milestone === null ? { kind: "maintenance" } : { kind: "milestone", reps: milestone };
 }
 
 function offerFromHarder(progress: Progress, day: TrainingDay, now: number, id: string): Offer | null {
@@ -160,7 +169,7 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
       const prescription = currentLoggedPrescription(working, action.day, inLighterWeek);
       if (!prescription) return progress;
 
-      const history = [makeHistoryEntry(prescription, action, inLighterWeek), ...working.history];
+      const history = [makeHistoryEntry(prescription, action, inLighterWeek, working.testedMax), ...working.history];
       const base: Progress = {
         ...working,
         activeWorkout: null,
@@ -265,8 +274,19 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
       return { ...progress, retestDeferredUntil: action.now + 7 * DAY_MS };
     case "RETEST": {
       if (!Number.isSafeInteger(action.max) || action.max < 0) return progress;
-      if (action.max === progress.testedMax) {
-        return { ...progress, testedAt: action.now, retestDeferredUntil: null };
+      if (progress.history.some((entry) => entry.kind === "retest" && entry.id === action.historyId)) return progress;
+      const previousMax = progress.testedMax;
+      const milestoneCrossed = MILESTONE_SEQUENCE.filter((milestone) => milestone > previousMax && milestone <= action.max).at(-1) ?? null;
+      const retest: HistoryEntry = {
+        kind: "retest",
+        id: action.historyId,
+        completedAt: action.now,
+        previousMax,
+        newMax: action.max,
+        milestoneCrossed,
+      };
+      if (action.max === previousMax) {
+        return { ...progress, testedAt: action.now, retestDeferredUntil: null, history: [retest, ...progress.history] };
       }
       const reset = createProgress(action.max, action.now, action.workoutId);
       return {
@@ -274,7 +294,7 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
         activeWorkout: reset.activeWorkout,
         confirmedHistoryId: null,
         assistance: progress.assistance,
-        history: progress.history,
+        history: [retest, ...progress.history],
       };
     }
   }

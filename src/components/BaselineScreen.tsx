@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import heroUrl from "../assets/first-visit.webp?no-inline";
+import heroUrl from "../assets/varsity/first-visit.webp?no-inline";
 import { FINAL_MILESTONE, milestoneText, nextMilestone, parseMaxInput } from "../training/program";
 
 interface BaselineScreenProps {
@@ -32,7 +32,7 @@ export function BaselineScreen({ onSubmit }: BaselineScreenProps) {
     <div className="baseline-layout">
       <div className="hero-wrap">
         <section className="hero-panel" aria-label="Pull-up training">
-          <img src={heroUrl} alt="" width="1200" height="800" />
+          <img src={heroUrl} alt="" width="768" height="512" />
           <div className="hero-copy">
             <p className="eyebrow">Pull-up training</p>
             <h1>Train for<br />your next rep.</h1>

@@ -1,6 +1,6 @@
 # Pull Maxxing v1.2 · Varsity Ink
 
-**Status: Ready to implement.**
+**Status: Implemented and verified on `codex/pull-maxxing-v1.2`.**
 
 The v1.2 release adds two beginner techniques, records historical milestone targets and retests, transfers progress with local JSON backups, and replaces the watercolor presentation with Varsity Ink. Use the current PRD for training cases outside this plan. [Product requirements](PRD.md) · [Training evidence](TRAINING_EVIDENCE.md)
 

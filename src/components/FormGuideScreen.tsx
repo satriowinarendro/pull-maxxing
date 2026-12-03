@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { assistanceLabel, exerciseContent } from "../exerciseContent";
-import type { AssistanceMethod, Movement, Progress } from "../training/model";
+import type { AssistanceMethod, GuideMovement, Progress } from "../training/model";
 import { GuideFigure } from "./GuideFigure";
 
 interface FormGuideScreenProps {
   progress: Progress | null;
-  movement: Movement;
-  onMovementChange: (movement: Movement) => void;
+  movement: GuideMovement;
+  onMovementChange: (movement: GuideMovement) => void;
   onAssistanceChange: (method: AssistanceMethod) => void;
 }
 
-const movements: { id: Movement; label: string }[] = [
+const movements: { id: GuideMovement; label: string }[] = [
   { id: "strict", label: "Strict pull-up" },
   { id: "assisted", label: "Assisted pull-up" },
   { id: "rows", label: "Inverted row" },
+  { id: "scapular", label: "Scapular pull-up" },
+  { id: "negative", label: "Negative pull-up" },
 ];
 
 const methods: { id: AssistanceMethod; label: string }[] = [
@@ -72,7 +74,7 @@ export function FormGuideScreen({ progress, movement, onMovementChange, onAssist
         <GuideFigure
           figure={content.orientation}
           className="orientation-figure"
-          caption={<figcaption className="pose-labels"><span>Start</span><span>Finish</span></figcaption>}
+          caption={<figcaption className="pose-labels"><span>{movement === "negative" ? "Top" : "Start"}</span><span>{movement === "negative" ? "Bottom" : "Finish"}</span></figcaption>}
         />
 
         <div className="guide-cues">

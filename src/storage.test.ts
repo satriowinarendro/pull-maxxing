@@ -3,8 +3,10 @@ import { applyTrainingAction, createProgress } from "./training/progress";
 import { emptyPrescriptions } from "./training/model";
 import {
   clearUnreadableSnapshot,
+  decodeSnapshotJSON,
   makeSnapshot,
   readSnapshot,
+  restoreSnapshot,
   saveInitialProgress,
   STORAGE_KEY,
   transactSnapshot,
@@ -37,15 +39,47 @@ class MemoryStorage implements StorageLike {
 describe("versioned local storage", () => {
   it("reads missing, valid, damaged, future-version, and unavailable data distinctly", () => {
     const storage = new MemoryStorage();
-    expect(readSnapshot(storage)).toEqual({ status: "missing" });
+    expect(readSnapshot(storage)).toEqual({ status: "missing", raw: null });
     storage.value = JSON.stringify(makeSnapshot(createProgress(7, 10), 4));
-    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 1, revision: 4 } });
+    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 2, revision: 4 } });
     storage.value = "{";
     expect(readSnapshot(storage).status).toBe("invalid");
     storage.value = JSON.stringify({ version: 2, revision: 1, progress: {} });
     expect(readSnapshot(storage).status).toBe("invalid");
     storage.failRead = true;
     expect(readSnapshot(storage).status).toBe("unavailable");
+  });
+
+  it("migrates v1 rows in memory, preserves the raw save, and writes v2 on the next mutation", async () => {
+    const storage = new MemoryStorage();
+    const starting = createProgress(7, 10, "first-workout");
+    const checkedIn = applyTrainingAction(starting, {
+      type: "CHECK_IN", workoutId: "first-workout", day: "solo", feedback: "about-right",
+      now: 20, historyId: "first-entry", offerId: "unused",
+    });
+    const currentEntry = checkedIn.history[0];
+    if (!currentEntry || currentEntry.kind !== "workout") throw new Error("Expected a workout history entry");
+    const { kind: _kind, target: _target, ...legacyEntry } = currentEntry;
+    const legacy = {
+      ...checkedIn,
+      history: [legacyEntry],
+    };
+    const raw = JSON.stringify({ version: 1, revision: 8, progress: legacy });
+    storage.value = raw;
+
+    const read = readSnapshot(storage);
+    expect(read).toMatchObject({ status: "valid", raw, snapshot: { version: 2, revision: 8 } });
+    if (read.status !== "valid") throw new Error("Expected migrated progress");
+    expect(read.snapshot.progress.history[0]).toMatchObject({ kind: "workout", target: { kind: "unrecorded" } });
+    expect(storage.value).toBe(raw);
+    expect(decodeSnapshotJSON(raw)).toMatchObject({ status: "valid", snapshot: { version: 2, revision: 8 } });
+
+    const updated = await transactSnapshot(storage, 8, (progress) =>
+      applyTrainingAction(progress, { type: "DEFER_RETEST", now: 30 }),
+    );
+    expect(updated.status).toBe("saved");
+    expect(JSON.parse(storage.value!).version).toBe(2);
+    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { revision: 9 } });
   });
 
   it("creates an initial baseline only when the key is still missing", async () => {
@@ -72,7 +106,13 @@ describe("versioned local storage", () => {
       history: checkedIn.history,
       retestDeferredUntil: 99,
     };
-    writeSnapshot(storage, makeSnapshot(legacy, 8));
+    const legacyHistory = legacy.history.map((entry) => {
+      if (entry.kind !== "workout") throw new Error("Expected workout history");
+      const { kind: _kind, target: _target, ...row } = entry;
+      return row;
+    });
+    const migratedHistory = legacyHistory.map((entry) => ({ kind: "workout", ...entry, target: { kind: "unrecorded" } }));
+    storage.value = JSON.stringify({ version: 1, revision: 8, progress: { ...legacy, history: legacyHistory } });
     const result = await transactSnapshot(storage, 8, (progress) =>
       applyTrainingAction(progress, { type: "OPEN_WORKOUT", id: "next-day", now: 30 }),
     );
@@ -82,7 +122,7 @@ describe("versioned local storage", () => {
       snapshot: {
         revision: 9,
         progress: {
-          testedMax: 27, testedAt: 20, assistance: "band", history: checkedIn.history,
+          testedMax: 27, testedAt: 20, assistance: "band", history: migratedHistory,
           retestDeferredUntil: 99, activeWorkout: { id: "next-day", day: "A" },
           prescriptions: { A: { exercises: [{ targets: [19, 14, 14] }] } },
         },
@@ -135,6 +175,48 @@ describe("versioned local storage", () => {
     storage.value = "broken";
     const result = await clearUnreadableSnapshot(storage, "broken");
     expect(result.status).toBe("cleared");
-    expect(readSnapshot(storage)).toEqual({ status: "missing" });
+    expect(readSnapshot(storage)).toEqual({ status: "missing", raw: null });
+  });
+
+  it("restores a backup with the destination revision rather than its imported revision", async () => {
+    const storage = new MemoryStorage();
+    const current = makeSnapshot(createProgress(7, 10), 5);
+    writeSnapshot(storage, current);
+    const expectedRaw = storage.value;
+    const imported = makeSnapshot(createProgress(12, 20), 900);
+    const result = await restoreSnapshot(storage, imported, expectedRaw);
+    expect(result).toMatchObject({ status: "restored", snapshot: { version: 2, revision: 6, progress: { testedMax: 12 } } });
+  });
+
+  it("starts restored revision at 1 for missing or unreadable destination data and rejects unsafe timestamps", async () => {
+    const storage = new MemoryStorage();
+    const imported = makeSnapshot(createProgress(12, 20), 900);
+    expect(await restoreSnapshot(storage, imported, null)).toMatchObject({ status: "restored", snapshot: { revision: 1 } });
+    storage.value = "broken";
+    const result = await restoreSnapshot(storage, imported, "broken");
+    expect(result).toMatchObject({ status: "restored", snapshot: { revision: 1 } });
+    const malformedTimestamp = JSON.stringify({ ...imported, progress: { ...imported.progress, testedAt: 8_640_000_000_000_001 } });
+    expect(decodeSnapshotJSON(malformedTimestamp).status).toBe("invalid");
+    expect(decodeSnapshotJSON(JSON.stringify({ ...imported, revision: Number.MAX_SAFE_INTEGER + 1 })).status).toBe("invalid");
+  });
+
+  it("requires a fresh preview if the destination changes while a backup is selected", async () => {
+    const storage = new MemoryStorage();
+    const original = makeSnapshot(createProgress(7, 10), 2);
+    writeSnapshot(storage, original);
+    const expectedRaw = storage.value;
+    const changed = makeSnapshot(createProgress(9, 12), 3);
+    const changedRaw = JSON.stringify(changed);
+    const originalGet = storage.getItem.bind(storage);
+    let reads = 0;
+    storage.getItem = (key) => {
+      reads += 1;
+      if (reads === 2) storage.value = changedRaw;
+      return originalGet(key);
+    };
+    const imported = makeSnapshot(createProgress(12, 20), 1);
+    const result = await restoreSnapshot(storage, imported, expectedRaw);
+    expect(result).toMatchObject({ status: "changed", current: { status: "valid", snapshot: { progress: { testedMax: 9 } } } });
+    expect(storage.value).toBe(changedRaw);
   });
 });

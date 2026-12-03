@@ -1,10 +1,11 @@
 # Future ideas
 
-The ideas below are scoped for the [v1.2 implementation plan](V1_2_IMPLEMENTATION_PLAN.md).
+## Completed in v1.2
 
-- Review whether scapular pull-ups and negative (eccentric) pull-ups belong in the early-rep movement list; check the reference transcripts.
-- Rework the visual style using the supplied [Street Fighter lettering and artwork references](creative/references/street-fighter/README.md); revisit whether a light/dark mode switch is needed.
-- Add a way to export and import workout progress.
-- Regenerate the inverted-row illustration for “Keep your body in one line as your chest rises” and the Stable Foot Support illustrations; the current images feel AI generated.
-- Revisit the word “solo” in the app; its meaning is unclear.
-- In workout history, show the target milestone for each entry, record max retests as entries, and add a filter for retest results.
+These items are covered by the [v1.2 implementation plan](V1_2_IMPLEMENTATION_PLAN.md).
+
+- Added scapular-pull and controlled-negative practice for early-rep trainees, with illustrated form guides and a lighter-week fallback.
+- Replaced the watercolor presentation with the approved Varsity Ink design, bundled Bevan font, and original comic-style artwork for row, support, and technique guides.
+- Added local JSON export and validated restore for saved progress.
+- Kept `solo` as the internal key while using **Workout** in user-facing saved history and confirmations.
+- Added milestone targets to workout history, retest events, and an all-entries/retests filter.

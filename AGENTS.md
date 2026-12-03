@@ -9,7 +9,7 @@ Pull Maxxing is a mobile-first React, TypeScript, and Vite app that turns a test
 | [Product requirements](docs/PRD.md) | Changing training rules, milestones, saved progress, or the original user flows. |
 | [v1.2 implementation plan](docs/V1_2_IMPLEMENTATION_PLAN.md) | Implementing Varsity Ink, beginner technique practice, history, and progress backups. |
 | [v1.1 plan](docs/V1_1_PLAN.md) | Changing the form guides, workout cues, or retest preparation. It covers copy, component ownership, and acceptance checks. |
-| [v1.1 creative direction](docs/V1_1_CREATIVE_DIRECTION.md) | Changing the current watercolor UI, typography, responsive layout, or illustrations. The screen boards are under [creative](docs/creative/v1.1/). |
+| [v1.1 creative direction](docs/V1_1_CREATIVE_DIRECTION.md) | Looking up the former watercolor design. The screen boards are under [creative](docs/creative/v1.1/). |
 | [Original creative direction](docs/CREATIVE_DIRECTION.md) | Looking up the v1 design or its original screen boards. |
 | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Looking up the v1 implementation, release record, or GitHub Pages procedure. |
 | [Training references](docs/references/) | Checking the source transcripts before changing exercise guidance. Distinguish coaching examples from app defaults. |
@@ -21,7 +21,7 @@ Pull Maxxing is a mobile-first React, TypeScript, and Vite app that turns a test
 - Use Node 24 and `npm ci`. Run `npm run dev` for local development. Run `npm run build` and `npm run preview` to inspect the production build under `/pull-maxxing/`.
 - Run `npm run typecheck`, `npm run lint`, `npm run test:unit`, and `npm run test:e2e` as appropriate to the change. Playwright covers Chromium and WebKit. Install their binaries with `npx playwright install chromium webkit` when needed.
 - Use `vercel-composition-patterns` and `vercel-react-best-practices` for React work, `tdd` for behavior changes, and `web-design-guidelines` for accessibility and phone layout. Use `agent-browser` for exploratory browser checks and `grill-me` when a new product decision needs user input. The skill links and use cases are in the [v1.1 plan](docs/V1_1_PLAN.md#skills-to-apply).
-- For implementation delegated under the v1.1 plan, use one fresh `gpt-6-luna` subagent at `max` after the primary agent settles the architecture. The primary agent reviews integration and handles Git and release work. See the [handoff](docs/V1_1_PLAN.md#when-to-delegate-and-how-to-hand-off).
+- For implementation delegated under the v1.2 plan, use one fresh `gpt-6-luna` subagent at `max`. The primary agent reviews integration, sends fixes back to the same agent, and handles Git and release work. See the [handoff](docs/V1_2_IMPLEMENTATION_PLAN.md#handoff-and-ownership).
 
 ## Deploy
 

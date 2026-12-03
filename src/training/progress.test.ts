@@ -75,7 +75,8 @@ describe("saved workout progression", () => {
     };
     const after = applyTrainingAction(progress, action);
     expect(after.history).toHaveLength(1);
-    expect(after.history[0]?.exercises[0]?.sets).toEqual([7, 5, 5]);
+    expect(after.history.find((entry) => entry.kind === "workout")?.exercises[0]?.sets).toEqual([7, 5, 5]);
+    expect(after.history.find((entry) => entry.kind === "workout")?.target).toEqual({ kind: "milestone", reps: 15 });
     expect(after.confirmedHistoryId).toBe("history-1");
     expect(applyTrainingAction(after, action)).toBe(after);
   });
@@ -135,8 +136,9 @@ describe("saved workout progression", () => {
 
     progress = open(progress, "lighter-day", startsAt + 1);
     progress = complete(progress, "about-right", "lighter", startsAt + 2);
-    expect(progress.history[0]?.wasLighterWeek).toBe(true);
-    expect(progress.history[0]?.exercises[0]?.sets).toEqual([7, 5]);
+    const lighterEntry = progress.history.find((entry) => entry.kind === "workout");
+    expect(lighterEntry?.wasLighterWeek).toBe(true);
+    expect(lighterEntry?.exercises[0]?.sets).toEqual([7, 5]);
 
     progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "A" });
     const atExpiry = progress.lighterWeekEndsAt!;
@@ -144,8 +146,9 @@ describe("saved workout progression", () => {
     progress = open(progress, "ordinary-day", atExpiry);
     progress = complete(progress, "about-right", "ordinary", atExpiry);
     expect(progress.lighterWeekEndsAt).toBeNull();
-    expect(progress.history[0]?.wasLighterWeek).toBe(false);
-    expect(progress.history[0]?.exercises[0]?.sets).toEqual([7, 5, 5]);
+    const ordinaryEntry = progress.history.find((entry) => entry.kind === "workout");
+    expect(ordinaryEntry?.wasLighterWeek).toBe(false);
+    expect(ordinaryEntry?.exercises[0]?.sets).toEqual([7, 5, 5]);
   });
 
   it("keeps a global lighter-week suggestion exclusive while a logged workout is pending", () => {
@@ -198,25 +201,38 @@ describe("saved workout progression", () => {
     let progress = createProgress(7, 10, "active");
     progress = complete(progress, "too-hard", "hard", 20);
     const before = progress;
-    const same = applyTrainingAction(progress, { type: "RETEST", max: 7, now: 30, workoutId: "ignored" });
+    const same = applyTrainingAction(progress, { type: "RETEST", max: 7, now: 30, workoutId: "ignored", historyId: "retest-same" });
     expect(same.prescriptions).toEqual(before.prescriptions);
-    expect(same.history).toEqual(before.history);
+    expect(same.history.slice(1)).toEqual(before.history);
+    expect(same.history[0]).toMatchObject({ kind: "retest", previousMax: 7, newMax: 7, milestoneCrossed: null });
     expect(same.offers).toEqual(before.offers);
     expect(same.activeDay).toBe(before.activeDay);
     expect(same.testedAt).toBe(30);
+    expect(applyTrainingAction(same, { type: "RETEST", max: 7, now: 30, workoutId: "ignored", historyId: "retest-same" })).toBe(same);
 
-    const changed = applyTrainingAction(same, { type: "RETEST", max: 10, now: 40, workoutId: "new-A" });
+    const changed = applyTrainingAction(same, { type: "RETEST", max: 10, now: 40, workoutId: "new-A", historyId: "retest-up" });
     expect(changed.activeWorkout?.id).toBe("new-A");
     expect(changed.activeWorkout?.day).toBe("A");
     expect(changed.confirmedHistoryId).toBeNull();
-    expect(changed.history).toEqual(before.history);
+    expect(changed.history.slice(2)).toEqual(before.history);
+    expect(changed.history[0]).toMatchObject({ kind: "retest", previousMax: 7, newMax: 10, milestoneCrossed: 10 });
     expect(changed.prescriptions.A?.exercises[0]?.targets).toEqual([7, 5, 5]);
     expect(changed.offers).toHaveLength(0);
+
+    const lower = applyTrainingAction(changed, { type: "RETEST", max: 4, now: 50, workoutId: "new-solo", historyId: "retest-down" });
+    expect(lower.history[0]).toMatchObject({ kind: "retest", previousMax: 10, newMax: 4, milestoneCrossed: null });
+    expect(lower.history.slice(1)).toEqual(changed.history);
   });
 
   it("defers a due retest by seven days", () => {
     let progress = createProgress(7, 100);
     progress = applyTrainingAction(progress, { type: "DEFER_RETEST", now: 200 });
     expect(progress.retestDeferredUntil).toBe(200 + 7 * DAY_MS);
+  });
+
+  it("records maintenance as the workout target once the max reaches 30", () => {
+    const progress = createProgress(30, 0, "maintenance-workout");
+    const checkedIn = complete(progress, "about-right", "maintenance", 10);
+    expect(checkedIn.history[0]).toMatchObject({ kind: "workout", target: { kind: "maintenance" } });
   });
 });

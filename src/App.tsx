@@ -4,7 +4,8 @@ import { FormGuideScreen } from "./components/FormGuideScreen";
 import { Navigation, type AppTab } from "./components/Navigation";
 import { ProgressScreen } from "./components/ProgressScreen";
 import { WorkoutScreen } from "./components/WorkoutScreen";
-import type { Feedback, Movement, TrainingDay } from "./training/model";
+import type { Feedback, GuideMovement, TrainingDay } from "./training/model";
+import { ProgressBackup } from "./components/ProgressBackup";
 import { useProgress } from "./useProgress";
 
 function tabFromHash(hash: string): AppTab | null {
@@ -89,7 +90,7 @@ export function App() {
   const controller = useProgress();
   const now = useBoundaryClock(controller.progress);
   const [tab, setTab] = useState<AppTab>(() => tabFromHash(window.location.hash) ?? "training");
-  const [guideMovement, setGuideMovement] = useState<Movement>("strict");
+  const [guideMovement, setGuideMovement] = useState<GuideMovement>("strict");
   const focusGuideHeading = useRef(false);
 
   useEffect(() => {
@@ -112,7 +113,7 @@ export function App() {
     if (window.location.hash !== `#${next}`) window.location.hash = next === "guide" ? "guide" : next;
   };
 
-  const goToGuide = (movement: Movement) => {
+  const goToGuide = (movement: GuideMovement) => {
     setGuideMovement(movement);
     focusGuideHeading.current = true;
     goTo("guide");
@@ -177,10 +178,9 @@ export function App() {
             </div>
             <div hidden={tab !== "progress"}>
               <ProgressScreen
-                key={`${progress.testedAt}-${progress.testedMax}`}
                 progress={progress}
                 now={now}
-                onRetest={(max) => void controller.dispatch({ type: "RETEST", max, now: Date.now(), workoutId: makeId() })}
+                onRetest={(max) => controller.dispatch({ type: "RETEST", max, now: Date.now(), workoutId: makeId(), historyId: makeId() })}
                 onDefer={() => void controller.dispatch({ type: "DEFER_RETEST", now: Date.now() })}
               />
             </div>
@@ -194,6 +194,14 @@ export function App() {
             )}
           </>
         )}
+        <div className="backup-location" hidden={!(controller.health === "invalid" || tab === "progress" || (progress === null && tab === "training"))}>
+          <ProgressBackup
+            currentSnapshot={controller.snapshot}
+            currentRaw={controller.raw}
+            sessionOnly={controller.health === "session-only"}
+            onRestore={controller.restore}
+          />
+        </div>
       </main>
 
     </div>

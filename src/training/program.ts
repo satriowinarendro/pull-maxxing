@@ -8,6 +8,7 @@ export const DAY_NAMES: Record<TrainingDay, string> = {
 };
 
 export const FINAL_MILESTONE = 30;
+export const MILESTONE_SEQUENCE = [1, 3, 5, 7, 10, 15, 20, 25, FINAL_MILESTONE] as const;
 const ENDURANCE_PLAN_START = 25;
 
 export function parseMaxInput(raw: string): number | null {
@@ -18,16 +19,7 @@ export function parseMaxInput(raw: string): number | null {
 }
 
 export function nextMilestone(max: number): number | null {
-  if (max < 1) return 1;
-  if (max < 3) return 3;
-  if (max < 5) return 5;
-  if (max < 7) return 7;
-  if (max < 10) return 10;
-  if (max < 15) return 15;
-  if (max < 20) return 20;
-  if (max < 25) return 25;
-  if (max < FINAL_MILESTONE) return FINAL_MILESTONE;
-  return null;
+  return MILESTONE_SEQUENCE.find((milestone) => milestone > max) ?? null;
 }
 
 export function milestoneText(max: number): string | null {

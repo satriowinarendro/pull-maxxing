@@ -1,4 +1,4 @@
-import type { Feedback, Progress, TrainingDay, Movement } from "../training/model";
+import type { Feedback, Progress, TrainingDay, GuideMovement } from "../training/model";
 import { currentPrescription } from "../training/progress";
 import { isAlternatingPlan, isRetestDue } from "../training/model";
 import { DAY_NAMES, FINAL_MILESTONE, milestoneText, restRange } from "../training/program";
@@ -12,7 +12,7 @@ interface WorkoutScreenProps {
   onSwitchDay: (day: TrainingDay) => void;
   onFeedback: (feedback: Feedback, workoutId: string, day: TrainingDay) => void;
   onOpenWorkout: () => void;
-  onOpenGuide: (movement: Movement) => void;
+  onOpenGuide: (movement: GuideMovement) => void;
   onOpenProgress: () => void;
   onAcceptOffer: (offerId: string) => void;
   onDeclineOffer: (offerId: string) => void;
@@ -34,12 +34,13 @@ function formatDateTime(timestamp: number): string {
 }
 
 function ConfirmedWorkout({ progress }: { progress: Progress }) {
-  const confirmation = progress.history.find((item) => item.id === progress.confirmedHistoryId);
-  if (!confirmation) return null;
+  const confirmation = progress.history.find((item) => item.kind === "workout" && item.id === progress.confirmedHistoryId);
+  if (!confirmation || confirmation.kind !== "workout") return null;
+  const label = confirmation.day === "solo" ? "Workout" : `Day ${confirmation.day}`;
   return (
     <section className="panel confirmation-card" aria-labelledby="confirmation-title">
       <p className="eyebrow">Workout saved</p>
-      <h2 id="confirmation-title">{DAY_NAMES[confirmation.day]} · {formatDate(confirmation.completedAt)}</h2>
+      <h2 id="confirmation-title">{label} · {formatDate(confirmation.completedAt)}</h2>
       <p>Your check-in: <strong>{feedbackOptions.find((item) => item.value === confirmation.feedback)?.label}</strong></p>
       {confirmation.feedback === "too-hard" && (
         <p className="safety-cue">End a set when your range shortens or you need to kick. Stop if a movement causes pain.</p>
@@ -67,6 +68,7 @@ export function WorkoutScreen({
   const activeLighterWeek = progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt;
   const due = isRetestDue(progress, now);
   const visibleOffers = progress.offers;
+  const openWorkoutLabel = progress.activeDay === "solo" ? "Open workout" : `Open ${DAY_NAMES[progress.activeDay]} workout`;
 
   if (!currentWorkout || !activeWorkout) {
     return (
@@ -82,7 +84,7 @@ export function WorkoutScreen({
           {currentWorkout ? (
             <>
               <p>Your next workout is ready when you are.</p>
-              <button className="button button-primary" type="button" onClick={onOpenWorkout}>Open {DAY_NAMES[progress.activeDay]} workout</button>
+              <button className="button button-primary" type="button" onClick={onOpenWorkout}>{openWorkoutLabel}</button>
             </>
           ) : (
             <button className="button" type="button" onClick={onOpenProgress}>Open Progress</button>
@@ -100,7 +102,7 @@ export function WorkoutScreen({
     <div className="screen-content training-screen">
       <header className="workout-intro">
         <div className="workout-intro-title">
-          <p className="eyebrow">Today · {DAY_NAMES[activeWorkout.day]}</p>
+          {activeWorkout.day !== "solo" && <p className="eyebrow">Today · {DAY_NAMES[activeWorkout.day]}</p>}
           <h1>Today’s workout</h1>
         </div>
         {alternating && (
@@ -159,6 +161,32 @@ export function WorkoutScreen({
       {progress.testedMax === 2 && <p className="optional-single-guidance">After warming up, you can try 1–2 optional strict singles before assisted work. Rest between singles and skip the second if the first feels hard.</p>}
       {progress.testedMax >= 3 && progress.testedMax <= 4 && <p className="optional-single-guidance">If your strict reps slow down or lose range, finish your work with assistance.</p>}
       <p className="warmup-reminder">Take a moment to warm up before your first set. It helps prepare your body for exercise and may reduce your risk of injury.</p>
+
+      {progress.testedMax <= 4 && (
+        <section className="panel technique-practice" aria-labelledby="technique-practice-title">
+          <p className="eyebrow">Beginner skill work</p>
+          <h2 id="technique-practice-title">Technique practice</h2>
+          <div className="technique-practice-item">
+            <h3>3 easy scapular pulls</h3>
+            <p>With straight elbows, draw your shoulders gently away from your ears. Use foot support if you need it, then return smoothly.</p>
+            <button className="text-button" type="button" onClick={() => onOpenGuide("scapular")}>View scapular pull-up form</button>
+          </div>
+          {progress.testedMax <= 2 && (activeLighterWeek ? (
+            <div className="technique-practice-item">
+              <h3>Negative practice during a lighter week</h3>
+              <p>Practice the lowering on the first two prescribed assisted reps. Use enough assistance to stay in control.</p>
+              <button className="text-button" type="button" onClick={() => onOpenGuide("assisted")}>View assisted pull-up form</button>
+            </div>
+          ) : (
+            <div className="technique-practice-item">
+              <h3>2 controlled negatives with foot support</h3>
+              <p>Step onto a stable support to reach the top, then lower smoothly with enough help to stay in control.</p>
+              <p className="muted">If the setup or lowering is hard to control, practice the lowering on your first two prescribed assisted reps instead.</p>
+              <button className="text-button" type="button" onClick={() => onOpenGuide("negative")}>View negative pull-up form</button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="exercise-list">
         {currentWorkout.exercises.map((exercise, index) => (

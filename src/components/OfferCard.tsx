@@ -27,7 +27,7 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
         const nextExercise = lighter.exercises[index];
         if (!nextExercise || exercise.targets.join(",") === nextExercise.targets.join(",")) return [];
         const movement = exercise.movement === "strict" ? "Strict pull-ups" : exercise.movement === "assisted" ? "Assisted pull-ups" : "Inverted rows";
-        return [`${DAY_NAMES[day]} · ${movement}: ${formatTargets(exercise.targets)} → ${formatTargets(nextExercise.targets)}`];
+        return [`${day === "solo" ? "" : `${DAY_NAMES[day]} · `}${movement}: ${formatTargets(exercise.targets)} → ${formatTargets(nextExercise.targets)}`];
       });
     });
     return (
@@ -44,7 +44,7 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
     );
   }
 
-  const dayLabel = DAY_NAMES[offer.day];
+  const dayLabel = offer.day === "solo" ? null : DAY_NAMES[offer.day];
   const addsSet = offer.kind === "sets" && offer.prescription.exercises.some((exercise) => {
     const current = progress.prescriptions[offer.day]?.exercises.find((item) => item.movement === exercise.movement);
     return current !== undefined && exercise.targets.length > current.targets.length;
@@ -54,7 +54,7 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
     : addsSet ? "Try one more set?" : "Try one more rep?";
   return (
     <section className="panel offer-card" aria-labelledby={`offer-${offer.id}`}>
-      <p className="eyebrow">Suggestion · {dayLabel}</p>
+      <p className="eyebrow">{dayLabel ? `Suggestion · ${dayLabel}` : "Suggestion"}</p>
       <h3 id={`offer-${offer.id}`}>{title}</h3>
       {offer.kind === "sets" ? (
         <div className="offer-targets">{prescriptionLines(offer.day, offer)}</div>

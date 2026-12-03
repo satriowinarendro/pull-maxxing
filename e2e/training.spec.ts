@@ -72,7 +72,7 @@ test("max 0 opens matching help for each support and the row", async ({ page }) 
   await expect(page.locator(".guide-card h2")).toHaveText("Assisted pull-ups · foot support");
   const selector = page.getByLabel("Assistance");
   await expect(selector).toHaveValue("foot");
-  await expect(page.getByRole("img", { name: /The bar and stable step stay at the same height/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Start and finish at the same fixed bar/ })).toBeVisible();
   await expect(page.locator(".guide-cue .optional-label")).toHaveCount(1);
   await expectFiguresLoaded(page, page.locator(".guide-card img"));
 
@@ -84,7 +84,7 @@ test("max 0 opens matching help for each support and the row", async ({ page }) 
 
   await selector.selectOption("machine");
   await expect(page.locator(".guide-card h2")).toHaveText("Assisted pull-ups · machine");
-  await expect(page.getByRole("img", { name: /knees traveling with the pad/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /knees staying on the moving pad/ })).toBeVisible();
   await expect(page.locator(".guide-cue .optional-label")).toHaveCount(0);
   await expectFiguresLoaded(page, page.locator(".guide-card img"));
 
@@ -94,7 +94,7 @@ test("max 0 opens matching help for each support and the row", async ({ page }) 
   await rowCard.getByRole("button", { name: "View form" }).click();
   await expect(page.getByRole("heading", { name: "Move with control" })).toBeFocused();
   await expect(page.locator(".guide-card h2")).toHaveText("Inverted rows");
-  await expect(page.getByRole("img", { name: /heels planted/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /planted heels/ })).toBeVisible();
   await expect(page.locator(".guide-cue .optional-label")).toHaveCount(0);
   await expectFiguresLoaded(page, page.locator(".guide-card img"));
 });
@@ -197,7 +197,7 @@ test("25 opens the path to 30 with a longer day and optional short-set progressi
   await page.getByLabel("New clean pull-up max").fill("31");
   await page.getByRole("button", { name: "Record a retest" }).click();
   await expect(page.getByText("30-rep milestone reached", { exact: true })).toBeVisible();
-  await expect(page.getByText("2 entries", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 entries", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Training" }).click();
   await expect(page.getByText("21 / 15 / 15", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "About right" }).click();
@@ -208,12 +208,12 @@ test("25 opens the path to 30 with a longer day and optional short-set progressi
 test("two comfortable sessions create a persisted optional progression", async ({ page }) => {
   await enterMax(page, 7);
   await page.getByRole("button", { name: "Comfortable" }).click();
-  await page.getByRole("button", { name: "Open Solo workout" }).click();
+  await page.getByRole("button", { name: "Open workout" }).click();
   await page.getByRole("button", { name: "Comfortable" }).click();
   await expect(page.getByRole("heading", { name: "Try one more rep?" })).toBeVisible();
   await expect(page.locator(".offer-targets")).toContainText("4 / 3 / 3 / 3");
   await page.getByRole("button", { name: "Try it" }).click();
-  await page.getByRole("button", { name: "Open Solo workout" }).click();
+  await page.getByRole("button", { name: "Open workout" }).click();
   await expect(page.getByText("4 / 3 / 3 / 3", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("4 / 3 / 3 / 3", { exact: true })).toBeVisible();
@@ -241,7 +241,8 @@ test("a changed retest preserves history and opens the new first workout", async
   await page.getByLabel("New clean pull-up max").fill("10");
   await page.getByRole("button", { name: "Record a retest" }).click();
   await expect(page.locator(".max-display")).toHaveText("10");
-  await expect(page.getByText("1 entry", { exact: false })).toBeVisible();
+  await expect(page.getByText("2 entries", { exact: false })).toBeVisible();
+  await expect(page.getByText("Working toward 10 clean pull-ups")).toBeVisible();
   await page.getByRole("link", { name: "Training" }).click();
   await expect(page.getByRole("heading", { name: "Today’s workout" })).toBeVisible();
   await expect(page.getByText("7 / 5 / 5", { exact: true })).toBeVisible();
@@ -266,4 +267,119 @@ test("unreadable saved progress needs an explicit clear confirmation", async ({ 
   await expect(page.getByRole("heading", { name: "Clear unreadable saved data?" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm and clear saved data" }).click();
   await expect(page.getByRole("heading", { name: "Set your baseline" })).toBeVisible();
+});
+
+test("beginner technique practice links to illustrated scapular and negative guides", async ({ page }) => {
+  await enterMax(page, 0);
+  const practice = page.getByRole("region", { name: "Technique practice" });
+  await expect(practice.getByRole("heading", { name: "3 easy scapular pulls" })).toBeVisible();
+  await expect(practice.getByRole("heading", { name: "2 controlled negatives with foot support" })).toBeVisible();
+  await practice.getByRole("button", { name: "View scapular pull-up form" }).click();
+  await expect(page.getByRole("heading", { name: "Move with control" })).toBeFocused();
+  await expect(page.locator(".guide-card h2")).toHaveText("Scapular pull-ups");
+  await expect(page.locator(".pose-labels")).toContainText("Start");
+  await expect(page.locator(".pose-labels")).toContainText("Finish");
+  await expect(page.locator(".guide-cue")).toHaveCount(3);
+  await expectFiguresLoaded(page, page.locator(".guide-card img"));
+
+  await page.getByRole("button", { name: "Negative pull-up" }).click();
+  await expect(page.locator(".guide-card h2")).toHaveText("Negative pull-ups");
+  await expect(page.locator(".pose-labels")).toContainText("Top");
+  await expect(page.locator(".pose-labels")).toContainText("Bottom");
+  await expect(page.locator(".guide-cue")).toHaveCount(3);
+  await expectFiguresLoaded(page, page.locator(".guide-card img"));
+
+  await page.getByRole("link", { name: "Training" }).click();
+  await expect(page.getByRole("region", { name: "Technique practice" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Strict pull-ups" })).toHaveCount(0);
+});
+
+test("lighter beginner weeks offer assisted lowering in place of negative practice", async ({ page }) => {
+  await enterMax(page, 0);
+  await page.getByRole("button", { name: "Too hard" }).click();
+  await page.getByRole("button", { name: "Open workout" }).click();
+  await page.getByRole("button", { name: "Too hard" }).click();
+  await page.getByRole("button", { name: "Start lighter week" }).click();
+  await page.getByRole("button", { name: "Open workout" }).click();
+  const practice = page.getByRole("region", { name: "Technique practice" });
+  await expect(practice.getByRole("heading", { name: "Negative practice during a lighter week" })).toBeVisible();
+  await expect(practice).toContainText("first two prescribed assisted reps");
+  await expect(practice.getByRole("heading", { name: "2 controlled negatives with foot support" })).toHaveCount(0);
+  await practice.getByRole("button", { name: "View assisted pull-up form" }).click();
+  await expect(page.locator(".guide-card h2")).toHaveText("Assisted pull-ups · foot support");
+});
+
+test("history filters survive retests and backups can replace saved progress", async ({ page }) => {
+  await enterMax(page, 7);
+  await page.getByRole("button", { name: "About right" }).click();
+  await page.getByRole("link", { name: "Progress" }).click();
+
+  const backupJson = await page.evaluate(() => localStorage.getItem("pull-maxxing:progress"));
+  expect(backupJson).not.toBeNull();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export current progress" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^pull-maxxing-progress-\d{4}-\d{2}-\d{2}\.json$/);
+
+  await page.getByRole("button", { name: "Max retests" }).click();
+  await expect(page.getByText("No max retests recorded yet.")).toBeVisible();
+  await page.getByLabel("New clean pull-up max").fill("10");
+  await page.getByRole("button", { name: "Record a retest" }).click();
+  await expect(page.getByRole("button", { name: /Max retests/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Milestone crossed: 10 clean pull-ups")).toBeVisible();
+  await expect(page.getByText("1 entry", { exact: true })).toBeVisible();
+
+  const backupFile = {
+    name: "pull-maxxing-progress-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(backupJson!),
+  };
+  await page.getByLabel("Choose a progress backup (JSON, up to 5 MiB)").setInputFiles(backupFile);
+  await expect(page.getByRole("heading", { name: "Backup ready" })).toBeVisible();
+  await expect(page.getByText(/Tested max: 7/)).toBeVisible();
+  await expect(page.getByText(/Your current progress \(max 10, 1 workout, 1 retest\) will be replaced\./)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".max-display")).toHaveText("10");
+
+  await page.getByLabel("Choose a progress backup (JSON, up to 5 MiB)").setInputFiles(backupFile);
+  await page.getByRole("button", { name: "Replace saved progress" }).click();
+  await expect(page.locator(".max-display")).toHaveText("7");
+  await expect(page.getByRole("status").filter({ hasText: "Progress restored." })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Max retests/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("No max retests recorded yet.")).toBeVisible();
+  await page.getByRole("button", { name: "All entries" }).click();
+  await expect(page.getByText("Working toward 10 clean pull-ups")).toBeVisible();
+});
+
+test("a backup restores before setup and invalid imports stay local with an inline error", async ({ page }) => {
+  await enterMax(page, 4);
+  const backupJson = await page.evaluate(() => localStorage.getItem("pull-maxxing:progress"));
+  expect(backupJson).not.toBeNull();
+  await page.evaluate(() => localStorage.removeItem("pull-maxxing:progress"));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Set your baseline" })).toBeVisible();
+
+  const backupFile = { name: "restore.json", mimeType: "application/json", buffer: Buffer.from(backupJson!) };
+  const fileInput = page.getByLabel("Choose a progress backup (JSON, up to 5 MiB)");
+  await fileInput.setInputFiles({ name: "invalid.json", mimeType: "application/json", buffer: Buffer.from("{") });
+  await expect(page.getByRole("alert")).toContainText("not valid JSON");
+  await fileInput.setInputFiles(backupFile);
+  await page.getByRole("button", { name: "Restore progress" }).click();
+  await expect(page.getByRole("link", { name: "Progress" })).toBeVisible();
+  await page.getByRole("link", { name: "Progress" }).click();
+  await expect(page.locator(".max-display")).toHaveText("4");
+  await expect(page.getByRole("status").filter({ hasText: "Progress restored." })).toBeVisible();
+});
+
+test("progress and guide stay within 320 CSS pixels at 200 percent text size", async ({ page }) => {
+  await enterMax(page, 0);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await page.getByRole("link", { name: "Progress" }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("link", { name: "Form Guide" }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await expect(page.locator(".guide-cue:nth-child(2) h3")).toBeVisible();
 });

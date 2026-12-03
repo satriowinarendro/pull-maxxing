@@ -48,6 +48,14 @@ Recommend two nonconsecutive training days per week, with pull-ups early in the 
 - **Difficult sessions.** “About right” repeats the workout. “Too hard” clears the comfortable-session count and offers fewer reps or more assistance. After two difficult sessions in a row, suggest a lighter week with fewer sets. Cue users to end a set when their range shortens or they need to kick, and to stop if a movement causes pain.
 - **Retesting.** Offer a retest after four weeks and allow deferral. Use the same rep standard on a fresh day after warming up. A changed max selects the corresponding plan. An unchanged max preserves workout progression, including gains in assisted reps. Only a new test result changes the recorded max.
 
+## v1.2 additions
+
+- **Beginner technique practice.** For clean maxes 0–4, show three easy scapular pulls before strength work. At 0–2, add two controlled negatives with foot support. If those are hard to control, practice the lowering on the first two assisted reps; during a lighter week, show only that assisted-rep option. Technique practice does not count as a workout check-in or change prescriptions.
+- **Expanded form guides.** Add illustrated scapular pull-up and negative pull-up guides, preserve the three programmed movement keys, and use the selected support method only in the assisted guide.
+- **Dated progress history.** Keep workout entries with their milestone target, add idempotent max-retest entries with crossed milestones, and let users filter all entries or retests.
+- **Local backups.** Export the complete progress snapshot and restore a validated v1 or v2 JSON backup after preview. A restore explicitly replaces the current save and rechecks it for changes before writing.
+- **Varsity Ink presentation.** Use the supplied local Bevan fonts and illustrations with the cobalt, warm-white, and yellow palette in [the approved mockups](creative/v1.2/).
+
 ## Release boundaries and acceptance
 
 Build v1 as a mobile-first **React and TypeScript web app**. Save the max, prescriptions, accepted changes, and dated check-ins in local storage. The app may require an internet connection. Accounts, sync, offline support, and a native app are outside v1. Keep exercise content and workout rules reusable for a future app.
