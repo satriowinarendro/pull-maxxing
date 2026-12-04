@@ -41,12 +41,12 @@ describe("saved workout progression", () => {
     const offer = progress.offers[0];
     expect(offer?.kind).toBe("sets");
     if (offer?.kind !== "sets") throw new Error("Expected a set progression");
-    expect(offer.prescription.exercises[0]?.targets).toEqual([4, 3, 3, 3]);
+    expect(offer.prescription.exercises[0]?.targets).toEqual([3, 2, 2, 2, 2, 2]);
     expect(progress.comfortableStreaks.solo).toBe(0);
 
     progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: offer.id, now: 300 });
     expect(progress.testedMax).toBe(7);
-    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([4, 3, 3, 3]);
+    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([3, 2, 2, 2, 2, 2]);
     expect(progress.offers).toHaveLength(0);
   });
 
@@ -58,7 +58,7 @@ describe("saved workout progression", () => {
     const offer = progress.offers[0];
     expect(offer).toBeDefined();
     progress = applyTrainingAction(progress, { type: "DECLINE_OFFER", offerId: offer!.id });
-    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([3, 3, 3, 3]);
+    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2, 2, 2]);
     expect(progress.offers).toHaveLength(0);
   });
 
@@ -97,7 +97,7 @@ describe("saved workout progression", () => {
     expect(switched.history).toHaveLength(0);
   });
 
-  it("reuses Day B targets after comfortable check-ins", () => {
+  it("offers the sixth Day B set after two comfortable check-ins", () => {
     let progress = createProgress(10, 0, "day-a");
     progress = complete(progress, "comfortable", "a", 1);
     expect(progress.activeDay).toBe("B");
@@ -106,7 +106,8 @@ describe("saved workout progression", () => {
     progress = open(progress, "day-b2", 4);
     progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "B" });
     progress = complete(progress, "comfortable", "b2", 5);
-    expect(progress.offers).toHaveLength(0);
+    expect(progress.offers).toHaveLength(1);
+    expect(progress.offers[0]).toMatchObject({ kind: "sets", day: "B", prescription: { exercises: [{ targets: [3, 3, 3, 3, 3, 1] }] } });
     expect(progress.prescriptions.B?.exercises[0]?.targets).toEqual([3, 3, 3, 3, 3]);
   });
 

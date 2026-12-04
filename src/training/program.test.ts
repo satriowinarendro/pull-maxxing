@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatTargets, initialPrescriptions, nextHarderOffer, nextMilestone, parseMaxInput, restRange } from "./program";
+import { formatTargets, initialPrescriptions, nextHarderOffer, nextHarderOffers, nextMilestone, parseMaxInput, restRange } from "./program";
 import { createProgress } from "./progress";
+
+function targetValues(offer: ReturnType<typeof nextHarderOffer>): number[] | null {
+  return offer?.kind === "sets" ? offer.prescription.exercises[0]?.targets ?? null : null;
+}
 
 describe("baseline input and milestones", () => {
   it.each([
@@ -24,77 +28,141 @@ describe("baseline input and milestones", () => {
   });
 
   it.each([
-    [0, ["assisted:2 sets of 5", "rows:2 sets of 6"]],
-    [2, ["assisted:2 sets of 5", "rows:2 sets of 6"]],
-    [3, ["strict:3 sets of 1", "assisted:2 sets of 5"]],
-    [4, ["strict:3 sets of 2", "assisted:2 sets of 5"]],
-    [5, ["strict:4 sets of 2"]],
-    [7, ["strict:4 sets of 3"]],
-    [10, ["strict:7 / 5 / 5"]],
-    [15, ["strict:11 / 8 / 8"]],
-    [20, ["strict:14 / 10 / 10"]],
-    [25, ["strict:18 / 13 / 13"]],
-    [30, ["strict:21 / 15 / 15"]],
-  ])("generates the initial workout for max %i", (max, expected) => {
-    const prescriptions = initialPrescriptions(max);
-    const active = prescriptions.solo ?? prescriptions.A;
-    const display = active?.exercises.map((exercise) => `${exercise.movement}:${formatTargets(exercise.targets)}`) ?? [];
-    expect(display).toEqual(expected);
+    [0, "solo", [["assisted", [5, 5]], ["rows", [6, 6]]]],
+    [1, "solo", [["assisted", [5, 5]], ["rows", [6, 6]]]],
+    [2, "solo", [["assisted", [5, 5]], ["rows", [6, 6]]]],
+    [3, "solo", [["strict", [1, 1, 1]], ["assisted", [5, 5]]]],
+    [4, "solo", [["strict", [2, 2, 2]], ["assisted", [5, 5]]]],
+    [5, "solo", [["strict", [2, 2, 2, 2]]]],
+    [6, "solo", [["strict", [2, 2, 2, 2]]]],
+    [7, "solo", [["strict", [2, 2, 2, 2, 2, 2]]]],
+    [8, "solo", [["strict", [2, 2, 2, 2, 2, 2]]]],
+    [9, "solo", [["strict", [2, 2, 2, 2, 2, 2]]]],
+    [10, "A", [["strict", [7, 5, 5]], ["B", [3, 3, 3, 3, 3]]]],
+    [11, "A", [["strict", [8, 6, 6]], ["B", [3, 3, 3, 3, 3]]]],
+    [12, "A", [["strict", [8, 6, 6]], ["B", [4, 4, 4, 4, 4]]]],
+    [13, "A", [["strict", [9, 7, 7]], ["B", [4, 4, 4, 4, 4]]]],
+    [14, "A", [["strict", [10, 7, 7]], ["B", [4, 4, 4, 4, 4]]]],
+    [15, "A", [["strict", [11, 8, 8]], ["B", [5, 5, 5, 5, 5]]]],
+    [16, "A", [["strict", [11, 8, 8]], ["B", [5, 5, 5, 5, 5]]]],
+    [17, "A", [["strict", [12, 9, 9]], ["B", [5, 5, 5, 5, 5]]]],
+    [18, "A", [["strict", [13, 9, 9]], ["B", [5, 5, 5, 5, 5]]]],
+    [19, "A", [["strict", [13, 10, 10]], ["B", [6, 6, 6, 6, 6]]]],
+    [20, "A", [["strict", [14, 10, 10]], ["B", [6, 6, 6, 6, 6]]]],
+    [21, "A", [["strict", [15, 11, 11]], ["B", [6, 6, 6, 6, 6]]]],
+    [22, "A", [["strict", [15, 11, 11]], ["B", [7, 7, 7, 7, 7]]]],
+    [23, "A", [["strict", [16, 12, 12]], ["B", [7, 7, 7, 7, 7]]]],
+    [24, "A", [["strict", [17, 12, 12]], ["B", [7, 7, 7, 7, 7]]]],
+    [25, "A", [["strict", [18, 13, 13]], ["B", [8, 8, 8, 8, 8]]]],
+    [26, "A", [["strict", [18, 13, 13]], ["B", [8, 8, 8, 8, 8]]]],
+    [27, "A", [["strict", [19, 14, 14]], ["B", [8, 8, 8, 8, 8]]]],
+    [28, "A", [["strict", [20, 14, 14]], ["B", [8, 8, 8, 8, 8]]]],
+    [29, "A", [["strict", [20, 15, 15]], ["B", [9, 9, 9, 9, 9]]]],
+    [30, "A", [["strict", [21, 15, 15]], ["B", [9, 9, 9, 9, 9]]]],
+    [31, "A", [["strict", [21, 15, 15]], ["B", [9, 9, 9, 9, 9]]]],
+  ])("starts max %i on day %s with the v1.3 prescription", (max, startDay, expected) => {
+    const actual = initialPrescriptions(max);
+    expect(actual.solo?.exercises.map(({ movement, targets }) => [movement, targets]) ?? null)
+      .toEqual(startDay === "solo" ? expected : null);
+    if (startDay !== "solo") {
+      expect(actual.A?.exercises.map(({ movement, targets }) => [movement, targets])).toEqual([expected[0]]);
+      expect(actual.B?.exercises.map(({ movement, targets }) => [movement, targets])).toEqual([["strict", expected[1]![1]]]);
+    }
   });
 
-  it.each([
-    [10, "A", [7, 5, 5]],
-    [10, "B", [3, 3, 3, 3, 3]],
-    [15, "A", [11, 8, 8]],
-    [15, "B", [5, 5, 5, 5, 5]],
-    [20, "A", [14, 10, 10]],
-    [20, "B", [6, 6, 6, 6, 6]],
-    [25, "A", [18, 13, 13]],
-    [25, "B", [8, 8, 8, 8, 8]],
-  ])("matches the approved day examples for max %i, Day %s", (max, day, expected) => {
-    const prescription = initialPrescriptions(max)[day as "A" | "B"];
-    expect(prescription?.exercises[0]?.targets).toEqual(expected);
-  });
-
-  it("rounds halves up at the supported percentage bands", () => {
+  it("rounds halves up in the published day examples", () => {
     expect(initialPrescriptions(11).A?.exercises[0]?.targets).toEqual([8, 6, 6]);
-    expect(initialPrescriptions(11).B?.exercises[0]?.targets).toEqual([3, 3, 3, 3, 3]);
+    expect(initialPrescriptions(15).B?.exercises[0]?.targets).toEqual([5, 5, 5, 5, 5]);
+    expect(initialPrescriptions(25).A?.exercises[0]?.targets).toEqual([18, 13, 13]);
   });
 
-  it("keeps a one-set workout singular and does not offer a Day A target at the tested max", () => {
+  it("uses the 10–29 rest schedule for both alternating days", () => {
+    for (const max of [10, 24, 25, 29]) {
+      expect(restRange(max, "A")).toEqual({ minimum: 3, maximum: 5 });
+      expect(restRange(max, "B")).toEqual({ minimum: 2, maximum: 3 });
+    }
+    expect(restRange(30, "A")).toEqual({ minimum: 3, maximum: 5 });
+  });
+});
+
+describe("progression ceilings", () => {
+  it("builds 5–9 through doubles, triples, then seven and eight triples", () => {
+    const expectedSteps = [
+      [2, 2, 2, 2],
+      [2, 2, 2, 2, 2],
+      [2, 2, 2, 2, 2, 2],
+      [3, 2, 2, 2, 2, 2],
+      [3, 3, 2, 2, 2, 2],
+      [3, 3, 3, 2, 2, 2],
+      [3, 3, 3, 3, 2, 2],
+      [3, 3, 3, 3, 3, 2],
+      [3, 3, 3, 3, 3, 3],
+      [3, 3, 3, 3, 3, 3, 3],
+      [3, 3, 3, 3, 3, 3, 3, 3],
+    ];
+    for (const max of [5, 6, 7, 8, 9]) {
+      const progress = createProgress(max, 0);
+      const startIndex = max <= 6 ? 0 : 2;
+      expect(progress.prescriptions.solo!.exercises[0]!.targets).toEqual(expectedSteps[startIndex]);
+      for (let index = startIndex; index < expectedSteps.length - 1; index += 1) {
+        const from = expectedSteps[index]!;
+        const expected = expectedSteps[index + 1]!;
+        progress.prescriptions.solo!.exercises[0]!.targets = [...from];
+        expect(nextHarderOffer(progress, "solo")?.kind).toBe("sets");
+        expect(targetValues(nextHarderOffer(progress, "solo"))).toEqual(expected);
+      }
+      progress.prescriptions.solo!.exercises[0]!.targets = [...expectedSteps.at(-1)!];
+      expect(nextHarderOffer(progress, "solo")).toBeNull();
+    }
+  });
+
+  it("tests every Day A step and the sixth Day B set across max 10–29", () => {
+    const bands = [
+      [10, 3, 9], [11, 3, 10], [12, 4, 11], [13, 4, 12], [14, 4, 13],
+      [15, 5, 14], [16, 5, 14], [17, 5, 15], [18, 5, 16], [19, 6, 17],
+      [20, 6, 18], [21, 6, 19], [22, 7, 20], [23, 7, 21], [24, 7, 22],
+      [25, 8, 23], [26, 8, 23], [27, 8, 24], [28, 8, 25], [29, 9, 26],
+    ] as const;
+    for (const [max, bTarget, aCap] of bands) {
+      const progress = createProgress(max, 0);
+      const aTargets = progress.prescriptions.A!.exercises[0]!.targets;
+      for (let firstSet = aTargets[0]! + 1; firstSet <= aCap; firstSet += 1) {
+        aTargets[0] = firstSet - 1;
+        expect(targetValues(nextHarderOffer(progress, "A"))).toEqual([firstSet, aTargets[1], aTargets[2]]);
+      }
+      aTargets[0] = aCap;
+      expect(nextHarderOffer(progress, "A")).toBeNull();
+
+      const bTargets = progress.prescriptions.B!.exercises[0]!.targets;
+      expect(bTargets).toEqual([bTarget, bTarget, bTarget, bTarget, bTarget]);
+      for (let sixth = 1; sixth <= bTarget; sixth += 1) {
+        const expected = [bTarget, bTarget, bTarget, bTarget, bTarget, sixth];
+        expect(targetValues(nextHarderOffer(progress, "B"))).toEqual(expected);
+        if (sixth < bTarget) bTargets[5] = sixth;
+        else bTargets.push(sixth);
+      }
+      expect(nextHarderOffer(progress, "B")).toBeNull();
+    }
+  });
+
+  it("offers movement choices for beginner work with the intended default", () => {
+    const max0 = createProgress(0, 0);
+    const options0 = nextHarderOffers(max0, "solo");
+    expect(options0.map((option) => option.movement)).toEqual(["assisted", "rows"]);
+    expect(nextHarderOffer(max0, "solo")?.movement).toBe("assisted");
+
+    const max3 = createProgress(3, 0);
+    expect(nextHarderOffers(max3, "solo").map((option) => option.movement)).toEqual(["assisted", "strict"]);
+    expect(nextHarderOffer(max3, "solo")?.movement).toBe("strict");
+  });
+
+  it("keeps the beginner rep cap below the tested max and stops maintenance overload", () => {
     expect(formatTargets([1])).toBe("1 set of 1");
-    const progress = createProgress(10, 0);
-    progress.prescriptions.A = { day: "A", exercises: [{ movement: "strict", targets: [9, 5, 5] }] };
-    expect(nextHarderOffer(progress, "A")).toBeNull();
-    progress.prescriptions.A = { day: "A", exercises: [{ movement: "strict", targets: [8, 5, 5] }] };
-    expect(nextHarderOffer(progress, "A")).toEqual({
-      kind: "sets",
-      prescription: { day: "A", exercises: [{ movement: "strict", targets: [9, 5, 5] }] },
-    });
-  });
-
-  it("gives the 25–29 plan a longer rest on Day A and caps the longer set", () => {
-    expect(restRange(25, "A")).toEqual({ minimum: 3, maximum: 5 });
-    expect(restRange(25, "B")).toEqual({ minimum: 2, maximum: 3 });
-    const progress = createProgress(25, 0);
-    const dayA = progress.prescriptions.A!.exercises[0]!;
-    dayA.targets = [19, 13, 13];
-    expect(nextHarderOffer(progress, "A")).toMatchObject({ prescription: { exercises: [{ targets: [20, 13, 13] }] } });
-    dayA.targets = [20, 13, 13];
-    expect(nextHarderOffer(progress, "A")).toBeNull();
-  });
-
-  it("offers one more short set on Day B for 25–29 and stops at six", () => {
-    const progress = createProgress(25, 0);
-    expect(nextHarderOffer(progress, "B")).toMatchObject({ prescription: { exercises: [{ targets: [8, 8, 8, 8, 8, 8] }] } });
-    progress.prescriptions.B!.exercises[0]!.targets.push(8);
-    expect(nextHarderOffer(progress, "B")).toBeNull();
-  });
-
-  it("keeps training available beyond 30 without scaling the maintenance sets with the input", () => {
-    const progress = createProgress(35, 0);
-    expect(progress.prescriptions).toEqual(initialPrescriptions(30));
-    expect(nextHarderOffer(progress, "A")).toBeNull();
-    expect(nextHarderOffer(progress, "B")).toBeNull();
+    const beginner = createProgress(3, 0);
+    beginner.prescriptions.solo!.exercises[0]!.targets = [2, 2, 2];
+    expect(nextHarderOffers(beginner, "solo").some((offer) => offer.movement === "strict")).toBe(false);
+    const maintenance = createProgress(35, 0);
+    expect(nextHarderOffer(maintenance, "A")).toBeNull();
+    expect(nextHarderOffer(maintenance, "B")).toBeNull();
   });
 });

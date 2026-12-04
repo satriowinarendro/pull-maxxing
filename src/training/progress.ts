@@ -20,6 +20,8 @@ export function createProgress(max: number, now: number, workoutId?: string): Pr
     testedMax: max,
     testedAt: now,
     assistance: "foot",
+    assistanceLevel: 1,
+    rowHeightLevel: 0,
     prescriptions,
     comfortableStreaks: { solo: 0, A: 0, B: 0 },
     difficultStreak: 0,

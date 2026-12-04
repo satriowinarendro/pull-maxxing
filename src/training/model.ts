@@ -128,6 +128,8 @@ const ProgressFields = {
   difficultStreak: z.number().int().nonnegative(),
   offers: z.array(OfferSchema),
   acceptedAssistance: AcceptedAssistanceSchema.nullable(),
+  assistanceLevel: z.number().int().nonnegative().safe().optional(),
+  rowHeightLevel: z.number().int().nonnegative().safe().optional(),
   lighterWeekEndsAt: DateTimestampSchema.nullable(),
   retestDeferredUntil: DateTimestampSchema.nullable(),
   activeDay: z.enum(DAYS),
