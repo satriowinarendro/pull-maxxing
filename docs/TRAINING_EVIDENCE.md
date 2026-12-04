@@ -1,25 +1,167 @@
-# Training evidence
+# Pull-up training evidence
 
-The app uses the transcripts as coaching references. Advice that transfers across the sources includes consistent technique, working below a tested maximum, building from easier variations, and adding work in small steps. The set counts, percentage formulas, and feedback thresholds are product defaults. Evaluating the exact program or estimating time to a milestone would require testing it directly. [Product rules](PRD.md#program-and-progression)
+Nine of the 14 coaching transcripts use rows on the way to the first few pull-ups, and eight use controlled lowering. Around a five-rep max, three describe accumulating short strict sets. Two of those three give essentially the same doubles-to-triples program. For goals of 25–30, two sources pair longer bodyweight sets with shorter repeat sets, but only one lays out a specific two-day schedule.
 
-## First reps through five
+A **current max** is the number of consecutive reps someone can do in one set. A **target** is the desired future set. Workout totals, timed holds and assisted reps are labeled separately. For example, 10 × 3 means ten sets of three. Completing that workout gives 30 total reps and leaves the single-set max to be tested.
 
-- **Start with clean practice and enough support.** The beginner guide recommends rows and machine support, then band assistance or controlled negatives as difficulty increases. The strength breakdown also shows foot assistance, rows, bands, and a machine. The app uses assisted full reps and rows at 0–2, then fresh strict practice followed by assistance at 3–4. Use enough support to finish with about two clean reps left. Raising a secured row bar makes the movement easier. Keep the starting set counts as product defaults. [Beginners, lines 19–81](references/Pull%20Ups%20For%20Beginners%20-%20How%20To%20Get%20From%200%20to%205%20Pull%20Ups_.txt#L19-L81) · [Strength breakdown, lines 121–189](references/How%20I%20Blew%20Up%20My%20Pull%20Up%20Strength.txt#L121-L189) · [Row height, lines 288–301](references/Go%20from%200%20to%2010%20Pull-Ups%20FAST.txt#L288-L301)
-- **Let recovery set the pace.** The *Double Your Pull-Ups* transcript suggests one session per week for beginners and two with recovery. The beginner guide also recommends reducing sets or adding rest when soreness persists and describes a lighter week after a training block. The app offers a second day when a new trainee feels recovered and continues to offer a lighter week after two difficult check-ins. [Frequency, lines 118–142](references/How%20to%20DOUBLE%20your%20pull-ups%20in%2030%20days%20_Proven%20method_%20_1_.txt#L118-L142) · [Lighter work, lines 91–107](references/Pull%20Ups%20For%20Beginners%20-%20How%20To%20Get%20From%200%20to%205%20Pull%20Ups_.txt#L91-L107) · [Recovery, lines 133–146](references/Pull%20Ups%20For%20Beginners%20-%20How%20To%20Get%20From%200%20to%205%20Pull%20Ups_.txt#L133-L146)
+## What each transcript recommends
 
-## Five reps through 30+
+### 01. 0 to 10 in a Row
 
-- **Accumulate smooth reps.** The full-program and *Double Your Pull-Ups* transcripts describe starting with doubles and building to triples and additional sets. The uploaded *Go from 0 to 10* transcript also describes adding one rep or reducing band support. The app starts the 5–6 range at four doubles, builds to six sets and then adds reps. The 7–9 range starts at four triples and adds reps one at a time. The app asks for two comfortable check-ins before offering a change. [Doubles and triples, lines 580–673](references/How%20to%20Increase%20PULL-UP%20STRENGTH%20-%20Full%20Program_%20Reps%20_%20Sets%20to%20Get%20Better%20At%20Pull%20Ups%20_%20Chin%20Ups.txt#L580-L673) · [Adding reps and adjusting support, lines 315–357](references/Go%20from%200%20to%2010%20Pull-Ups%20FAST.txt#L315-L357)
-- **Give longer sets and short volume sets their own days.** *If I Wanted 25 Pull-Ups* describes two weekly sessions with a day for longer sets, 3–5 minutes of rest on that day, and a separate volume session built from small sets. *How I Joined the 30+ Pull-Up Club* describes controlled fatigue sets that end when pace slows. *How To Go From 0 To 30+ Pull Ups* treats 30+ as an advanced milestone. The app extends the existing two-day format to a 30-rep goal and provides bounded maintenance at 30+. At 25–29, Day A has more rest and an 80%-of-max progression ceiling, rounded to the nearest rep. Day B can grow from five short sets to six. The cap, formulas, and exact targets are app defaults. [Two days and rest, lines 123–195](references/If%20I%20Wanted%2025%20Pull-Ups_%20This%20Is%20All%20I_d%20Do%20_1_.txt#L123-L195) · [Short sets, lines 263–310](references/If%20I%20Wanted%2025%20Pull-Ups_%20This%20Is%20All%20I_d%20Do%20_1_.txt#L263-L310) · [Controlled fatigue, lines 61–81](references/How%20I%20Joined%20The%2030_%20Pull-Up%20Club.txt#L61-L81) · [Advanced milestone, lines 235–244](references/How%20To%20Go%20From%200%20To%2030_%20Pull%20Ups.txt#L235-L244)
+Match the main exercise to the current max. Finish with a rocking plank and straight-arm scapular pull-ups. Use one back session or divide the exercises across two days. Retest monthly.
 
-## Form and retesting
+**0–4** — inverted rows and negatives, working toward a 5-second top hold and a 5-second descent. **5–7** — sets of 2–5 with at least two clean reps left, resting 30–90 seconds. Build from 20 to 30 total strict reps over time. The workout also includes band-assisted sets of 6–12. **8–9 → 10** — keep the structure, add a small load to the strict work and reduce band support. [Three levels](references/Go%20From%200%20to%2010%20Pull-Ups%20In%20A%20Row%20_FAST__.txt#L77-L193) · [Accessories and schedule](references/Go%20From%200%20to%2010%20Pull-Ups%20In%20A%20Row%20_FAST__.txt#L222-L278)
 
-- **Use a repeatable grip and smooth start.** The beginner guide recommends keeping grip and grip width consistent. The strength breakdown describes drawing the shoulders down and moving smoothly into the pull. The Arabic transcript *The number one pull up mistake* makes the same point about the start and emphasizes maintaining position at the top. The strict guide cues a firm overhand grip about shoulder-width apart, a smooth start, and clearing the bar without craning the neck. [Consistent technique, lines 125–138](references/Pull%20Ups%20For%20Beginners%20-%20How%20To%20Get%20From%200%20to%205%20Pull%20Ups_.txt#L125-L138) · [Shoulder position, lines 28–82](references/How%20I%20Blew%20Up%20My%20Pull%20Up%20Strength.txt#L28-L82) · [Start, lines 169–253](references/The%20number%20one%20pull%20up%20mistake%20I%20see%20_that%20costs%20people%20bar%20muscle%20ups%20too_.txt#L169-L253) · [Top position, lines 442–547](references/The%20number%20one%20pull%20up%20mistake%20I%20see%20_that%20costs%20people%20bar%20muscle%20ups%20too_.txt#L442-L547)
-- **Keep the same clean-rep standard.** The beginner guide and *Double Your Pull-Ups* emphasize full movement, a controlled return, and ending when form goes. *Calisthenics Pro Tips* suggests breathing during reps and discusses partial reps, momentum, and timed speed work for a different approach. The app cues breathing and uses straight arms, chin above the bar, a controlled return, and quiet legs for clean reps. Routine workouts use submaximal sets. [Clean reps and retest warm-up, lines 82–95](references/How%20to%20DOUBLE%20your%20pull-ups%20in%2030%20days%20_Proven%20method_%20_1_.txt#L82-L95) · [Partial range, lines 79–119](references/HOW%20TO%20INCREASE%20YOUR%20PULL%20UP%20REPS%20-%20CALISTHENICS%20PRO%20TIPS.txt#L79-L119) · [Breathing, lines 170–183](references/HOW%20TO%20INCREASE%20YOUR%20PULL%20UP%20REPS%20-%20CALISTHENICS%20PRO%20TIPS.txt#L170-L183)
-- **Test separately from normal workouts.** The earlier *In a Row* transcript suggests a monthly retest. *If I Wanted 25 Pull-Ups* suggests every four to eight weeks. *Double Your Pull-Ups* recommends recovery, a warm-up, and 3–5 minutes of rest before one clean max set. These support the existing optional four-week reminder and retest guide. [Monthly retest, lines 262–276](references/Go%20From%200%20to%2010%20Pull-Ups%20In%20A%20Row%20_FAST__.txt#L262-L276) · [Four to eight weeks, lines 316–331](references/If%20I%20Wanted%2025%20Pull-Ups_%20This%20Is%20All%20I_d%20Do%20_1_.txt#L316-L331) · [Retest preparation sources](V1_1_PLAN.md#retest-preparation)
+### 02. 0 to 10 FAST
 
-## First-pull-up technique practice
+Progress through kneeling pulldowns and hangs, negatives and rows, banded pull-ups, then bodyweight pull-ups. Add plank progressions at the end of pull workouts.
 
-- **Use a small shoulder-driven start.** The first-pull-up guide cues pulling the shoulder blades down and practicing scapular pull-ups to move from a relaxed hang into a more active position. The app turns this into three easy practice reps with straight elbows and supported feet when needed. The dose and support choice are app defaults. [Scapular pull-ups, lines 235–256](references/HOW%20TO%20GET%20YOUR%20FIRST%20PULL-UP%20%20Most%20Common%20Weakpoints_%20Progression%20_%20Accessories.txt#L235-L256)
-- **Control the full lowering phase.** The same guide demonstrates reaching the top, stopping swing, and resisting the lowering through the full range. It recommends added support when someone cannot control the negative; the app uses a stable step and offers the first two assisted-rep lowerings as a fallback. The two-rep dose and stable-step setup are app defaults. [Negative technique, lines 396–463](references/HOW%20TO%20GET%20YOUR%20FIRST%20PULL-UP%20%20Most%20Common%20Weakpoints_%20Progression%20_%20Accessories.txt#L396-L463) · [Assisted options, lines 478–541](references/HOW%20TO%20GET%20YOUR%20FIRST%20PULL-UP%20%20Most%20Common%20Weakpoints_%20Progression%20_%20Accessories.txt#L478-L541)
-- **Keep skill practice separate from the program.** These easy drills appear before the strength prescriptions for maxes 0–4 and do not change check-ins, offers, or saved workout targets. During a lighter week, the app keeps only the assisted-lowering option for negatives.
+**Starting from 0** — twice weekly, begin with 5 × 10 kneeling pulldowns and three hangs. After at least three weeks, move to controlled negatives and 4 × 10–12 rows. In the band phase, use five sets and move to a lighter band when the first set reaches 10. **About 5–8 → 10** — aim to add one bodyweight rep to the first set. The coach also offers light loading near the upper end. [Planks](references/Go%20from%200%20to%2010%20Pull-Ups%20FAST.txt#L71-L145) · [Early phases](references/Go%20from%200%20to%2010%20Pull-Ups%20FAST.txt#L199-L305) · [Band to bodyweight](references/Go%20from%200%20to%2010%20Pull-Ups%20FAST.txt#L310-L372)
+
+### 03. How to Get Your First Pull-Up
+
+Practice a hollow-body position and a straight-arm shoulder-blade pull. Make slow lowering the main exercise. Rows, jumping reps and banded reps supply extra practice.
+
+**0 → 1** — time one controlled descent. Once it lasts at least two seconds, start a workout at twice that time in total, split across sets. A 10-second test gives a 20-second workout, then 22, then 24. The coach uses three sessions a week for 3–4 weeks before retesting the descent. Foot or band support helps when the descent is too fast. [Setup](references/HOW%20TO%20GET%20YOUR%20FIRST%20PULL-UP%20%20Most%20Common%20Weakpoints_%20Progression%20_%20Accessories.txt#L201-L259) · [Lowering and support](references/HOW%20TO%20GET%20YOUR%20FIRST%20PULL-UP%20%20Most%20Common%20Weakpoints_%20Progression%20_%20Accessories.txt#L396-L565) · [Timed program](references/HOW%20TO%20GET%20YOUR%20FIRST%20PULL-UP%20%20Most%20Common%20Weakpoints_%20Progression%20_%20Accessories.txt#L665-L825) · [Accessories](references/HOW%20TO%20GET%20YOUR%20FIRST%20PULL-UP%20%20Most%20Common%20Weakpoints_%20Progression%20_%20Accessories.txt#L908-L978)
+
+### 04. Calisthenics Pro Tips
+
+Identify what ends a long set. For grip, alternate holds and reps. For speed, use timed bouts. For endurance, repeat short sets every minute on the minute (EMOM).
+
+**Example 20 → 30, with 50 also discussed** — the coach rehearses a higher count with shorter-range reps, then works on cleaning them up. He also uses a quicker descent and some leg drive. This changes which reps qualify for a strict test. The transcript gives high-volume examples without a beginner progression or weekly schedule. [Grip, speed and volume](references/HOW%20TO%20INCREASE%20YOUR%20PULL%20UP%20REPS%20-%20CALISTHENICS%20PRO%20TIPS.txt#L5-L80) · [20 to 30 example](references/HOW%20TO%20INCREASE%20YOUR%20PULL%20UP%20REPS%20-%20CALISTHENICS%20PRO%20TIPS.txt#L82-L135) · [Descent and leg drive](references/HOW%20TO%20INCREASE%20YOUR%20PULL%20UP%20REPS%20-%20CALISTHENICS%20PRO%20TIPS.txt#L156-L190)
+
+### 05. How I Blew Up My Pull Up Strength
+
+Train the bottom, middle and top separately. Link shoulder-blade movement smoothly into the pull, use rows and assisted reps through the middle, and holds at the top.
+
+**0 → 1** — example checkpoints include 3 × 10 scapular pulls, an optional 3 × 3 arching active hang, and 3 × 5–8 controlled negatives. Row holds and foot- or band-supported top holds address a weak finish. The coach gives drill targets without assigning a weekly schedule. [Starting the pull](references/How%20I%20Blew%20Up%20My%20Pull%20Up%20Strength.txt#L28-L121) · [Middle and negatives](references/How%20I%20Blew%20Up%20My%20Pull%20Up%20Strength.txt#L122-L191) · [Top holds](references/How%20I%20Blew%20Up%20My%20Pull%20Up%20Strength.txt#L194-L251)
+
+### 06. How I Joined the 30+ Pull-Up Club
+
+Personal account of three weekly sessions mixing bodyweight endurance, low-rep strength work and short-rest follow-up sets. The athlete also took a lighter period during a plateau.
+
+**22 → 30+ in the athlete’s account** — one method uses roughly half-max sets, ending when speed drops, with under two minutes of rest. Another uses weighted pulls or rows. A third follows a long set with small sets after 15–20 seconds. The athlete reports one or two true max efforts a week and a dead-stop test. [Starting max and frequency](references/How%20I%20Joined%20The%2030_%20Pull-Up%20Club.txt#L1-L42) · [Pace cutoff](references/How%20I%20Joined%20The%2030_%20Pull-Up%20Club.txt#L61-L88) · [Strength, short rests and testing](references/How%20I%20Joined%20The%2030_%20Pull-Up%20Club.txt#L101-L165)
+
+### 07. How to Go From 0 to 30+
+
+Change the exercise as the milestone rises. This coach moves from assistance to extended sets, then adds resistance and harder pulling skills.
+
+**0 → 5** — rows, hangs, scapular shrugs and jumping reps with a controlled descent. **5 → 10** — three rounds of strict reps extended with a band and then jumping reps, with 60 seconds between rounds. **10 → 15** — add commando and close-grip reps, with assistance as needed. **15 → 20** — weighted sets followed by bodyweight reps. **20 → 30** — progressive loading and explosive or lower-chest pulls. **Beyond 30** — the speaker describes personal experience with high pulls, muscle-ups and heavier weighted work. [First five](references/How%20To%20Go%20From%200%20To%2030_%20Pull%20Ups.txt#L35-L102) · [Five to fifteen](references/How%20To%20Go%20From%200%20To%2030_%20Pull%20Ups.txt#L128-L180) · [Fifteen and above](references/How%20To%20Go%20From%200%20To%2030_%20Pull%20Ups.txt#L181-L252)
+
+### 08. Double Your Pull-Ups in 30 Days
+
+Spread quality reps across sets and increase total work. Start once weekly, adding a second session if recovered, with at least two days between them.
+
+**0** — begin with rows. **A few reps** — use 3–5-second negatives. The transcript includes 5 in both its eccentric and strict descriptions. **At a clean 5 or more** — progress from 6 × 2 to 6 × 3, then add sets up to 10 × 3. Rest 2–5 minutes as needed and retest after completing the progression. [Progression and test](references/How%20to%20DOUBLE%20your%20pull-ups%20in%2030%20days%20_Proven%20method_%20_1_.txt#L53-L95) · [Recovery and regressions](references/How%20to%20DOUBLE%20your%20pull-ups%20in%2030%20days%20_Proven%20method_%20_1_.txt#L118-L162)
+
+### 09. How to Increase Pull-Up Strength — Full Program
+
+Choose a variation that permits about five clean reps. Build the same doubles-to-triples progression on that variation. Start once weekly and add a second day if recovery allows.
+
+**0** — rack chins or inverted rows. **Below 5, illustrated around 2–4** — controlled 3–5-second negatives. **5+** — start at 6 × 2, reach a comfortable 6 × 3, then add one set at a time to 10 × 3. Retest or restart with more reps per set. Thirty here means reps across the session. [Entry point](references/How%20to%20Increase%20PULL-UP%20STRENGTH%20-%20Full%20Program_%20Reps%20_%20Sets%20to%20Get%20Better%20At%20Pull%20Ups%20_%20Chin%20Ups.txt#L352-L405) · [Sets and frequency](references/How%20to%20Increase%20PULL-UP%20STRENGTH%20-%20Full%20Program_%20Reps%20_%20Sets%20to%20Get%20Better%20At%20Pull%20Ups%20_%20Chin%20Ups.txt#L583-L768) · [Regressions](references/How%20to%20Increase%20PULL-UP%20STRENGTH%20-%20Full%20Program_%20Reps%20_%20Sets%20to%20Get%20Better%20At%20Pull%20Ups%20_%20Chin%20Ups.txt#L790-L972)
+
+### 10. How to Do More Pull-Ups in Just 4 Weeks
+
+Distribute fresh, technically consistent sets across the day (“greasing the groove”). Rotate grips and allow full recovery between sets.
+
+**No numeric starting max or goal given.** Each set uses 30–70% of the current max. The example is 5–10 sets per day, 30–90 minutes apart, 5–6 days a week for 3–4 weeks. The coach describes this as a focused block that displaces other pulling work and requires warming up again between widely spaced sets. [Dose and grips](references/How%20to%20do%20MORE%20Pull-Ups%20_In%20Just%204%20Weeks__.txt#L1-L47) · [Trade-offs and duration](references/How%20to%20do%20MORE%20Pull-Ups%20_In%20Just%204%20Weeks__.txt#L49-L88)
+
+### 11. How to Do More Pull-Ups — 3 Best Methods
+
+Choose among extending a set with assistance, doing more full-rep sets, or adding light weight. For these intermediate methods the coach suggests two or three sessions a week with a rest day between them.
+
+**1–3** — rebuild grip, trunk and shoulder-blade control, and work toward 15 clean feet-elevated rows. **5–6 → 10–15** — finish a target set with a band or easier variation, or accumulate 6–8 sets of 5–6 clean reps and retest after at least four weeks. **Current 6–10** — light weighted work is a third option, beginning with 2.5–5 lb and keeping full range. [Early reps](references/How%20to%20do%20MORE%20Pull-ups%20_3%20Best%20Methods%20to%20Increase%20Your%20Reps__.txt#L103-L211) · [Assisted sets](references/How%20to%20do%20MORE%20Pull-ups%20_3%20Best%20Methods%20to%20Increase%20Your%20Reps__.txt#L378-L495) · [More sets or weight](references/How%20to%20do%20MORE%20Pull-ups%20_3%20Best%20Methods%20to%20Increase%20Your%20Reps__.txt#L521-L675)
+
+### 12. If I Wanted 25 Pull-Ups
+
+Use two different weekly sessions for a longer continuous set. One practices longer sets with ample rest. The other combines a band-extended set with many short sets.
+
+**Worked example, max 10 → goal 25** — day one goes 9/8/7/6 with 3–5 minutes of rest. Day two starts with a max bodyweight set extended by a band, then starts the EMOM at 2 reps per minute for 10 minutes. Fifty total EMOM reps is the eventual volume goal at that max. Retest every 4–8 weeks. [Long-set day](references/If%20I%20Wanted%2025%20Pull-Ups_%20This%20Is%20All%20I_d%20Do%20_1_.txt#L123-L196) · [Band extension and EMOM](references/If%20I%20Wanted%2025%20Pull-Ups_%20This%20Is%20All%20I_d%20Do%20_1_.txt#L205-L310) · [Retest](references/If%20I%20Wanted%2025%20Pull-Ups_%20This%20Is%20All%20I_d%20Do%20_1_.txt#L316-L331)
+
+### 13. Pull-Ups for Beginners — 0 to 5
+
+Prepare with easier hangs, rows or supported pulls, starting at two sessions per week and moving to three. Then alternate harder assisted or negative exercises on nonconsecutive days.
+
+**0 → 1** — preparation uses 4 × about 15. The eight-week strength phase uses 4–5 sets of 3–8, with 3–4 minutes of rest and one rep left on all but the last set. Follow with a lighter week. **1 → 5** — lead with full reps and finish with negatives. Drop the negatives once three full reps are repeatable in every set. [Preparation and strength](references/Pull%20Ups%20For%20Beginners%20-%20How%20To%20Get%20From%200%20to%205%20Pull%20Ups_.txt#L19-L81) · [First rep onward](references/Pull%20Ups%20For%20Beginners%20-%20How%20To%20Get%20From%200%20to%205%20Pull%20Ups_.txt#L91-L146)
+
+### 14. The Number One Pull-Up Mistake
+
+Arabic-language technique guide. Practice pulling the shoulders down at the start and holding position at the top. Add high-angle cable rows to practice drawing the shoulders back and down.
+
+**Stalled around 3** — return to band-assisted full-range pulls while rebuilding position. Drill benchmarks include 2–3 × 10 scapular pulls, arching active hangs with 3-second holds, bottom-quarter reps, and 3 × 20-second top holds with support as needed. The muscle-up discussion concerns transferring position. The transcript gives no weekly rep-building schedule. [Start](references/The%20number%20one%20pull%20up%20mistake%20I%20see%20_that%20costs%20people%20bar%20muscle%20ups%20too_.txt#L169-L252) · [Arch and quarter reps](references/The%20number%20one%20pull%20up%20mistake%20I%20see%20_that%20costs%20people%20bar%20muscle%20ups%20too_.txt#L288-L424) · [Top holds and rows](references/The%20number%20one%20pull%20up%20mistake%20I%20see%20_that%20costs%20people%20bar%20muscle%20ups%20too_.txt#L477-L629) · [Three-rep plateau](references/The%20number%20one%20pull%20up%20mistake%20I%20see%20_that%20costs%20people%20bar%20muscle%20ups%20too_.txt#L764-L840)
+
+## Recommendations ranked by transcript agreement
+
+Within each target range, the count is the number of distinct files that recommend that specific method at some point in the range. Each file counts once per row and can support several methods. Ties share rank. The source numbers link to the transcripts. Frequency measures agreement in this collection. The files provide coaching examples and personal reports, with no comparative outcome data for ranking effectiveness. In particular, 08 and 09 share a starting example, set progression and weekly schedule. Sources 05 and 14 also teach a closely matching shoulder-blade progression. A repeated prescription earns a file count each time, but the collection does not establish independent validation.
+
+### First pull-up through 5 consecutive reps
+
+| Rank | Method | Where the prescriptions agree or differ | Supporting transcripts |
+| ---: | --- | --- | --- |
+| 1 | Use inverted or bodyweight rows to build pulling strength | The nine sources agree on the exercise. Some use it as the starting movement at zero, others as an accessory or a way to rebuild strength at 1–3 reps. Only 07 and 11 give a benchmark around 15 rows, and their setups differ. | **9** ([01], [02], [03], [05], [07], [08], [09], [11], [13]) |
+| 2 | Practice the lowering phase under control | Some start negatives before the first pull-up. Others introduce them after rows or use them to finish a set of full reps. Only 03 progresses by adding two seconds to the session total. | **8** ([01], [02], [03], [05], [07], [08], [09], [13]) |
+| 3 | Practice moving from a relaxed hang to an active shoulder position | These sources use straight-arm scapular pulls, active/passive hangs or scapular shrugs. The amounts vary. A set of ten scapular pulls measures that drill alone. | **7** ([01], [02], [03], [05], [07], [13], [14]) |
+| 4 | Use band-assisted full reps | The band is a main training phase in 02 and one option in 13. Source 03 treats it as an accessory. Source 14 returns to it at a three-rep plateau to restore full range. | **5** ([02], [03], [05], [13], [14]) |
+
+### From roughly 5–9 toward 10 consecutive reps
+
+| Rank | Method | Where the prescriptions agree or differ | Supporting transcripts |
+| ---: | --- | --- | --- |
+| 1 | Accumulate strict reps in short sets below the current max | At a max of five, 01 uses sets of 2–3 to reach 20 total, building toward 30. Sources 08 and 09 both start at 6 × 2 and build to 10 × 3. They name a starting max of five and leave the next test score open. | **3** ([01], [08], [09]) |
+| 1 | Introduce light weighted pull-ups near the upper end | The entry points differ. Source 01 starts at 8–9, 02 offers loading as the first set approaches 8, and 11 gives a 6–10 entry range. All three include bodyweight work in the route to higher reps. | **3** ([01], [02], [11]) |
+| 3 | Extend a strict set immediately with an easier variation | Sources 07 and 11 both use a band after the last clean rep. Source 07 adds jumping reps, while 11 allows several regressions. This method and the short-set method above prescribe different effort levels. | **2** ([07], [11]) |
+| 4 | Add one bodyweight rep to the first set | Source 02 tracks the first set across workouts after the lightest band reaches ten reps. | **1** ([02]) |
+
+### Target of 15 consecutive reps
+
+| Rank | Method | Where the prescriptions agree or differ | Supporting transcripts |
+| ---: | --- | --- | --- |
+| 1 | Toward 15, extend strict work with an easier variation | Source 07 starts at ten and adds grip changes and band assistance. Source 11 starts around five or six and lets assistance complete the desired 10–15 reps. They agree on extending the work, with different starting points. | **2** ([07], [11]) |
+| 2 | Toward 15, add more clean sets at the current rep count | Source 11 gives 6–8 sets of 5–6 as an alternative to extending sets. It also offers light weighted work as a separate option. | **1** ([11]) |
+
+### From 15 toward 20 consecutive reps
+
+| Rank | Method | Where the prescriptions agree or differ | Supporting transcripts |
+| ---: | --- | --- | --- |
+| 1 | Follow weighted sets with bodyweight reps | Source 07 selects a load that allows at least ten reps, then removes it to extend the set. Other sources mention training with weight, but 07 alone assigns this sequence to this stage. | **1** ([07]) |
+
+### Targets of 25, 30 and beyond
+
+| Rank | Method | Where the prescriptions agree or differ | Supporting transcripts |
+| ---: | --- | --- | --- |
+| 1 | Practice longer bodyweight sets as well as repeatable shorter sets | Source 12 separates the work into two weekly sessions for a goal of 25. Source 06 combined high-rep work and pace-limited sets while going from 22 to 30+. Only 12 prescribes the specific two-day split. | **2** ([06], [12]) |
+| 1 | Include weighted pulling while building toward 30 | Source 06 adds low-rep strength work alongside endurance work. Source 07 increases load and introduces higher or more explosive pulls in its 20–30 stage. | **2** ([06], [07]) |
+| 1 | Use small sets on the minute to build session volume | Both use an EMOM. Source 12 scales the reps to a tested max. Source 04 describes much higher volumes and also accepts partial reps elsewhere in its training. Their session totals and test standards differ. | **2** ([04], [12]) |
+| 4 | Beyond 30, develop high pulls, muscle-ups and heavier weighted pulls | Source 07 attributes its own progress past 30 to these skills. Source 04 discusses higher counts under a looser rep standard. None of the 14 specifies a maintenance schedule for a strict max of 30. | **1** ([07]) |
+
+### Frequency, retesting and the rep standard
+
+- **Session frequency depends on how the work is distributed.** The short-set programs begin once weekly and allow a second session with recovery. The beginner phase plan builds to three nonconsecutive days. The distributed-practice block uses 5–6 days, with rest measured in hours between individual sets and other pulling work set aside. Its author gives no target range, so it has no vote in a range-specific ranking. [08] · [09] · [13] · [10]
+- **Retest timing varies with the program.** Examples include monthly, after reaching 10 × 3, and every 4–8 weeks. The 30+ athlete tested at least weekly. The first-rep negative program retests seconds of controlled lowering after 3–4 weeks. [01] · [08] · [09] · [12] · [06] · [03]
+- **Use the same movement standard to compare maxes.** The beginner guide calls for full range and a controlled descent. The doubles-to-triples test specifies a dead hang, chin above the bar and no swing. The three-rep plateau guide uses a band to recover position. Partial-range practice in the high-rep tips is recorded separately from a strict result. [13] · [08] · [14] · [04]
+
+## How the findings map to Pull Maxxing
+
+| Current clean max | Connection to the sources | App decision |
+| --- | --- | --- |
+| 0–4 | Rows, assisted reps and controlled lowering recur. One source explicitly introduces full reps once the first is available, and another returns to assistance when form breaks down around three. [13] · [14] | The app starts with assistance and rows at 0–2, then leads with strict singles or doubles at 3–4. The thresholds and drill doses are product choices. |
+| 5–9 | Short, repeatable sets recur, with the closest worked examples at a max of five. [01] · [08] · [09] | The app starts with four doubles at 5–6 and four triples at 7–9. These starting volumes and check-in rules are app choices. |
+| 10–29 | One coach gives a two-session plan for 25 from a worked max of ten. The athlete aiming for 30+ also combined longer and shorter work. [12] · [06] | The app alternates a longer-set day with a short-set day. Its percentages, progression limits and extension through 29 are product choices. |
+| 30+ | The sources here describe reaching or surpassing 30. [06] · [07] | The app bases maintenance on a max of 30. The transcript collection supplies no tested maintenance dose. |
+
+The app uses a four-week retest reminder and defines a clean pull-up as starting with straight arms, clearing the bar with the chin, and returning under control without a swing. Those choices keep consecutive-rep milestones comparable across check-ins. [Product rules](PRD.md#program-and-progression) · [Implemented prescriptions](../src/training/program.ts)
+
+[01]: references/Go%20From%200%20to%2010%20Pull-Ups%20In%20A%20Row%20_FAST__.txt
+[02]: references/Go%20from%200%20to%2010%20Pull-Ups%20FAST.txt
+[03]: references/HOW%20TO%20GET%20YOUR%20FIRST%20PULL-UP%20%20Most%20Common%20Weakpoints_%20Progression%20_%20Accessories.txt
+[04]: references/HOW%20TO%20INCREASE%20YOUR%20PULL%20UP%20REPS%20-%20CALISTHENICS%20PRO%20TIPS.txt
+[05]: references/How%20I%20Blew%20Up%20My%20Pull%20Up%20Strength.txt
+[06]: references/How%20I%20Joined%20The%2030_%20Pull-Up%20Club.txt
+[07]: references/How%20To%20Go%20From%200%20To%2030_%20Pull%20Ups.txt
+[08]: references/How%20to%20DOUBLE%20your%20pull-ups%20in%2030%20days%20_Proven%20method_%20_1_.txt
+[09]: references/How%20to%20Increase%20PULL-UP%20STRENGTH%20-%20Full%20Program_%20Reps%20_%20Sets%20to%20Get%20Better%20At%20Pull%20Ups%20_%20Chin%20Ups.txt
+[10]: references/How%20to%20do%20MORE%20Pull-Ups%20_In%20Just%204%20Weeks__.txt
+[11]: references/How%20to%20do%20MORE%20Pull-ups%20_3%20Best%20Methods%20to%20Increase%20Your%20Reps__.txt
+[12]: references/If%20I%20Wanted%2025%20Pull-Ups_%20This%20Is%20All%20I_d%20Do%20_1_.txt
+[13]: references/Pull%20Ups%20For%20Beginners%20-%20How%20To%20Get%20From%200%20to%205%20Pull%20Ups_.txt
+[14]: references/The%20number%20one%20pull%20up%20mistake%20I%20see%20_that%20costs%20people%20bar%20muscle%20ups%20too_.txt
