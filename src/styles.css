@@ -519,6 +519,9 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
 .offer-targets { margin: 12px 0; padding: 12px 14px; border-radius: 5px; background: var(--soft); color: var(--text); font-size: 1.1rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .offer-targets p { margin: 4px 0; }
 .offer-targets p strong { color: var(--muted); font-size: .83rem; font-weight: 650; }
+.movement-choice { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 5px; }
+.movement-choice.suggested-choice { border: 2px solid var(--accent); background: var(--soft); }
+.suggested-choice-label { margin: 0 0 6px; color: var(--accent); font-size: .9rem; font-weight: 750; }
 .lighter-preview { margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--cobalt); background: var(--soft); }
 .lighter-preview p { margin: 4px 0; color: var(--text); font-size: .94rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .offer-max { margin: 8px 0 14px; color: var(--muted); }

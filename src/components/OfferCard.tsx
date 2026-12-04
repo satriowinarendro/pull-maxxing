@@ -32,7 +32,8 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
           const needsSetup = choice.kind === "assistance" ? !choice.targetSetup
             : choice.movement === "rows" && choice.rowHeightLevel !== undefined && !choice.targetRowSetup;
           return (
-            <div className="movement-choice" key={choice.choiceId}>
+            <div className={`movement-choice${choice.choiceId === offer.selectedChoiceId ? " suggested-choice" : ""}`} key={choice.choiceId}>
+              {choice.choiceId === offer.selectedChoiceId && <p className="suggested-choice-label">Suggested starting choice</p>}
               <p><strong>{nameFor(choice.movement)}</strong>{detail ? ` · ${detail}` : ""}</p>
               {needsSetup && <label>Current setup: {choice.kind === "assistance" ? choice.sourceSetup : choice.sourceRowSetup}. Next safe setup
                 <input value={setup} maxLength={120} onChange={(event) => setSetup(event.currentTarget.value)} placeholder="Describe the repeatable change" />
@@ -78,7 +79,8 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
     const current = progress.prescriptions[offer.day]?.exercises.find((item) => item.movement === exercise.movement);
     return current !== undefined && exercise.targets.length > current.targets.length;
   });
-  const title = offer.kind === "assistance" ? offer.reason === "restoration" ? "Restore one step?" : "Adjust your assistance?"
+  const title = offer.reason === "restoration" ? "Restore one step?"
+    : offer.kind === "assistance" ? "Adjust your assistance?"
     : offer.reason === "difficult" ? "Make this session easier?"
     : addsSet ? "Try one more set?" : "Try one more rep?";
   return (

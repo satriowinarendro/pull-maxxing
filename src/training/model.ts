@@ -95,6 +95,7 @@ export const OfferSchema = z.discriminatedUnion("kind", [
     kind: z.literal("movement-choice"),
     day: z.enum(DAYS),
     selectedMovement: z.enum(MOVEMENTS),
+    selectedChoiceId: z.string().min(1),
     choices: z.array(OfferChoiceSchema).min(2),
     reason: z.literal("progression"),
     createdAt: DateTimestampSchema,

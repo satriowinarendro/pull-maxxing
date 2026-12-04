@@ -211,6 +211,7 @@ function offerFromHarder(progress: Progress, day: TrainingDay, now: number, id: 
       kind: "movement-choice",
       day,
       selectedMovement: selected.movement,
+      selectedChoiceId: selected.choiceId,
       choices,
       reason: "progression",
       createdAt: now,

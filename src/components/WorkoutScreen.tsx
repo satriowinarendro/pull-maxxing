@@ -54,6 +54,25 @@ function ConfirmedWorkout({ progress }: { progress: Progress }) {
   );
 }
 
+function DaySwitcher({ day, onSwitchDay }: { day: TrainingDay; onSwitchDay: (day: TrainingDay) => void }) {
+  return (
+    <fieldset className="day-switcher">
+      <legend>Choose training day</legend>
+      {(["A", "B"] as const).map((candidate) => (
+        <button
+          key={candidate}
+          type="button"
+          className={day === candidate ? "day-button is-selected" : "day-button"}
+          aria-pressed={day === candidate}
+          onClick={() => onSwitchDay(candidate)}
+        >
+          {DAY_NAMES[candidate]}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 export function WorkoutScreen({
   progress,
   now,
@@ -84,6 +103,7 @@ export function WorkoutScreen({
           <p className="eyebrow">Training</p>
           <h1>{milestone === null ? `${FINAL_MILESTONE}-rep milestone reached` : `Next milestone · ${milestone}`}</h1>
         </section>
+        {alternating && <DaySwitcher day={progress.activeDay} onSwitchDay={onSwitchDay} />}
         <ConfirmedWorkout progress={progress} />
         {(due || atCap) && <section className="panel plateau-prompt" aria-labelledby="plateau-prompt-title">
           <p className="eyebrow">{due ? "Four-week check-in" : "Progression check-in"}</p>
@@ -128,22 +148,7 @@ export function WorkoutScreen({
           {activeWorkout.day !== "solo" && <p className="eyebrow">Today · {DAY_NAMES[activeWorkout.day]}</p>}
           <h1>Today’s workout</h1>
         </div>
-        {alternating && (
-          <fieldset className="day-switcher">
-            <legend>Choose training day</legend>
-            {(["A", "B"] as const).map((day) => (
-              <button
-                key={day}
-                type="button"
-                className={activeWorkout.day === day ? "day-button is-selected" : "day-button"}
-                aria-pressed={activeWorkout.day === day}
-                onClick={() => onSwitchDay(day)}
-              >
-                {DAY_NAMES[day]}
-              </button>
-            ))}
-          </fieldset>
-        )}
+        {alternating && <DaySwitcher day={activeWorkout.day} onSwitchDay={onSwitchDay} />}
       </header>
 
       <section className="milestone-strip">
