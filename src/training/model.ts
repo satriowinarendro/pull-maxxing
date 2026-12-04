@@ -161,7 +161,7 @@ export const LoggedExerciseResultSchema = z.object({
   supportSetup: SetupTextSchema.optional(),
   rowSetup: SetupTextSchema.optional(),
   weighted: WeightedResultSchema.optional(),
-  timedReps: z.array(SafeCountSchema).min(1).optional(),
+  timedReps: z.array(SafeCountSchema.nullable()).min(1).optional(),
   elapsedSeconds: z.number().positive().finite().optional(),
   skippedIntervals: z.array(SafeCountSchema).optional(),
   negativeSeconds: z.array(z.number().positive().finite()).max(2).optional(),

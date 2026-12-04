@@ -156,10 +156,10 @@ export function WorkoutCheckIn({ progress, workoutId, day, prescription, variati
     }
     if (draft.supportedTopHold) { result.supportedTopHold = true; edited = true; }
     if (variation?.kind === "timed" && (draft.timedTouched || draft.elapsedSeconds.trim() || draft.skippedIntervals.some(Boolean))) {
-      if (draft.timedTouched) result.timedReps = draft.timedReps.map((value, index) => {
+      if (draft.timedTouched) result.timedReps = draft.timedReps.map((value) => {
         const reps = repsFrom(value);
         if (reps === null && value.trim() !== "") valid = false;
-        return draft.skippedIntervals[index] ? 0 : reps ?? exercise.targets[index] ?? 0;
+        return reps;
       });
       result.skippedIntervals = draft.skippedIntervals.flatMap((skipped, index) => skipped ? [index + 1] : []);
       if (draft.elapsedSeconds.trim()) {

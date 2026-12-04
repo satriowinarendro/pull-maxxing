@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { LoggedExerciseResult, Progress } from "./model";
+import type { LoggedExerciseResult, Progress, WorkoutEntry } from "./model";
 import { createProgress, applyTrainingAction } from "./progress";
-import { isComparableToCurrentPlan, isComparableWorkout } from "./results";
+import { isComparableToCurrentPlan, isComparableWorkout, isFullConfirmedWorkout, normalizeWorkoutResults } from "./results";
 
 function checkIn(progress: Progress, results?: LoggedExerciseResult[]) {
   const active = progress.activeWorkout;
@@ -75,5 +75,48 @@ describe("optional workout results", () => {
 
     expect(entry.results).toBeUndefined();
     expect(entry.completionConfirmed).toBe(false);
+  });
+
+  it("keeps unentered timed intervals unknown when one actual is recorded", () => {
+    const normalized = normalizeWorkoutResults(
+      { day: "B", exercises: [{ movement: "strict", targets: [4, 4, 4, 4] }] },
+      [{ movement: "strict", timedReps: [null, null, 3, null], elapsedSeconds: 180, skippedIntervals: [2, 4] }],
+    );
+
+    expect(normalized?.[0]).toMatchObject({
+      timedReps: [null, null, 3, null],
+      elapsedSeconds: 180,
+      skippedIntervals: [2, 4],
+    });
+  });
+
+  it("counts a complete assisted finish and rejects a shortened timed interval", () => {
+    const progress = createProgress(10, 0, "mixed-finish");
+    const mixed = checkIn(progress, [{
+      movement: "strict",
+      actualSets: [
+        { reps: 7, skipped: false },
+        { reps: 5, skipped: false },
+        { reps: 3, assistedReps: 2, skipped: false },
+      ],
+    }]).entry;
+    expect(isFullConfirmedWorkout(mixed)).toBe(true);
+
+    const timed = (timedReps: (number | null)[]): WorkoutEntry => ({
+      kind: "workout",
+      id: "timed-entry",
+      workoutId: "timed-workout",
+      completedAt: 1,
+      day: "B",
+      feedback: "about-right",
+      exercises: [{ movement: "strict", sets: [4, 4, 4, 4, 4, 4, 4, 2] }],
+      wasLighterWeek: false,
+      target: { kind: "milestone", reps: 25 },
+      completionConfirmed: true,
+      results: [{ movement: "strict", timedReps, elapsedSeconds: 480 }],
+      variation: { kind: "timed", day: "B" },
+    });
+    expect(isFullConfirmedWorkout(timed([4, 4, 4, 4, 4, 4, 4, 2]))).toBe(true);
+    expect(isFullConfirmedWorkout(timed([4, 3, 4, 4, 4, 4, 4, 2]))).toBe(false);
   });
 });

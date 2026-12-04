@@ -118,6 +118,85 @@ describe("versioned local storage", () => {
     expect(result).toMatchObject({ status: "restored", snapshot: { version: 3, revision: 6, progress: { testedMax: 12 } } });
   });
 
+  it("round-trips a v3 recovery, active variation, partial sets, and measured units", () => {
+    const progress = createProgress(20, 10, "timed-active");
+    const timed = { kind: "timed" as const, day: "B" as const };
+    progress.activeDay = "B";
+    progress.variation = timed;
+    progress.prescriptions.B = { day: "B", exercises: [{ movement: "strict", targets: [6, 6, 6] }] };
+    progress.activeWorkout = {
+      id: "timed-active",
+      day: "B",
+      openedAt: 20,
+      displayedPrescription: { day: "B", exercises: [{ movement: "strict", targets: [4, 4, 4] }] },
+      wasLighterWeek: false,
+      displayedVariation: timed,
+      assistanceMethod: progress.assistance,
+      assistanceSetup: progress.assistanceSetups[progress.assistance],
+      rowSetup: progress.rowSetup,
+    };
+    progress.recovery.B = [{
+      prescription: { day: "B", exercises: [{ movement: "strict", targets: [6, 6, 6, 6] }] },
+      assistanceLevel: progress.assistanceLevel,
+      rowHeightLevel: progress.rowHeightLevel,
+      assistanceMethod: progress.assistance,
+      assistanceSetup: progress.assistanceSetups[progress.assistance],
+      rowSetup: progress.rowSetup,
+      variation: null,
+    }];
+    progress.history = [
+      {
+        kind: "workout",
+        id: "timed-history",
+        workoutId: "timed-workout",
+        completedAt: 30,
+        day: "B",
+        feedback: "about-right",
+        exercises: [{ movement: "strict", sets: [4, 4, 4] }],
+        wasLighterWeek: false,
+        target: { kind: "milestone", reps: 30 },
+        completionConfirmed: true,
+        assistanceMethod: "foot",
+        assistanceSetup: "Stable step",
+        rowSetup: "Bar at chest height",
+        results: [{ movement: "strict", timedReps: [4, 3, 0], elapsedSeconds: 120, skippedIntervals: [2] }],
+        variation: timed,
+      },
+      {
+        kind: "workout",
+        id: "weighted-history",
+        workoutId: "weighted-workout",
+        completedAt: 31,
+        day: "A",
+        feedback: "about-right",
+        exercises: [{ movement: "strict", sets: [14, 10, 10] }],
+        wasLighterWeek: false,
+        target: { kind: "milestone", reps: 30 },
+        completionConfirmed: true,
+        results: [{
+          movement: "strict",
+          actualSets: [{ reps: 12, skipped: false }, { reps: 0, skipped: true }, { reps: 10, skipped: false }],
+          weighted: { load: 2.5, unit: "lb", reps: 2, completed: true },
+        }],
+        variation: { kind: "weighted", day: "A", load: 2.5, unit: "lb", previouslyPracticed: true, equipmentReady: true, coachSupervised: true },
+      },
+    ];
+
+    const raw = JSON.stringify(makeSnapshot(progress, 7));
+    const restored = decodeSnapshotJSON(raw);
+    expect(restored.status).toBe("valid");
+    if (restored.status !== "valid") throw new Error("Expected the v3 snapshot to decode");
+    expect(restored.snapshot.revision).toBe(7);
+    expect(restored.snapshot.progress.activeWorkout?.displayedVariation).toEqual(timed);
+    expect(restored.snapshot.progress.recovery.B[0]?.prescription.exercises[0]?.targets).toEqual([6, 6, 6, 6]);
+    expect(restored.snapshot.progress.history[0]).toMatchObject({
+      results: [{ timedReps: [4, 3, 0], elapsedSeconds: 120, skippedIntervals: [2] }],
+    });
+    expect(restored.snapshot.progress.history[1]).toMatchObject({
+      results: [{ actualSets: [{ reps: 12 }, { reps: 0, skipped: true }, { reps: 10 }], weighted: { load: 2.5, unit: "lb", reps: 2 } }],
+    });
+  });
+
   it("clears a valid save only when the confirmed raw value is still current", async () => {
     const storage = new MemoryStorage();
     const original = JSON.stringify(makeSnapshot(createProgress(7, 100), 8));

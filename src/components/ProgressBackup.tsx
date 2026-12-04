@@ -292,7 +292,7 @@ export function ProgressBackup({ available, currentSnapshot, currentRaw, session
                   Choose backup file
                 </button>
                 <p id="backup-file-hint">JSON files up to 5 MiB.</p>
-                <input ref={fileInput} name="backup-file" type="file" accept=".json,application/json" hidden onChange={(event) => void selectFile(event)} />
+                <input ref={fileInput} name="backup-file" aria-label="Progress backup file" type="file" accept=".json,application/json" hidden onChange={(event) => void selectFile(event)} />
                 {currentSnapshot && (
                   <div className="clear-progress-action">
                     {!clearConfirmation ? (

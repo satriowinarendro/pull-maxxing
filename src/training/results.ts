@@ -74,8 +74,9 @@ export function isFullConfirmedWorkout(entry: WorkoutEntry): boolean {
     const exercise = entry.exercises.find((candidate) => candidate.movement === result.movement);
     if (!exercise || result.substitutedWith) return false;
     if (result.actualSets && (result.actualSets.length !== exercise.sets.length
-      || result.actualSets.some((set, index) => set.skipped || set.reps !== exercise.sets[index] || (set.assistedReps ?? 0) > 0))) return false;
+      || result.actualSets.some((set, index) => set.skipped || set.reps + (set.assistedReps ?? 0) !== exercise.sets[index]))) return false;
     if (result.weighted && !result.weighted.completed) return false;
+    if (result.timedReps?.some((reps, index) => reps !== null && reps < (exercise.sets[index] ?? 0))) return false;
     if (result.skippedIntervals?.some((count) => count > 0)) return false;
     if (result.negativeControl?.some((controlled) => !controlled)) return false;
   }

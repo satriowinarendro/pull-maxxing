@@ -39,7 +39,7 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
                 <input value={setup} maxLength={120} onChange={(event) => setSetup(event.currentTarget.value)} placeholder="Describe the repeatable change" />
               </label>}
               {choice.kind === "assistance" && <p>Adjust {assistanceLabel(choice.method).toLowerCase()} one repeatable step. You can decline if you do not have a safe next setup.</p>}
-              <button className="button button-primary" type="button" disabled={needsSetup && !setup.trim()} onClick={() => onAccept(offer.id, choice.movement, needsSetup ? setup : choice.kind === "assistance" ? choice.targetSetup : choice.targetRowSetup, choice.kind, choice.choiceId)}>Try this option</button>
+              <button className="button button-primary" type="button" disabled={needsSetup && !setup.trim()} onClick={() => onAccept(offer.id, choice.movement, needsSetup ? setup : choice.kind === "assistance" ? choice.targetSetup : choice.targetRowSetup, choice.kind, choice.choiceId)}>Try {nameFor(choice.movement)} · {detail}</button>
             </div>
           );
         })}

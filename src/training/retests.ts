@@ -100,6 +100,29 @@ function latestComparableDose(progress: Progress, day: TrainingDay): ComparableD
   return fallback;
 }
 
+function retainDosesWithinPlan(
+  doses: Progress["lastComparableDoses"],
+  prescriptions: Progress["prescriptions"],
+): Progress["lastComparableDoses"] {
+  const retained = { ...doses };
+  for (const day of ["solo", "A", "B"] as const) {
+    const dose = doses[day];
+    const plan = prescriptions[day];
+    if (!dose || !plan || dose.prescription.day !== day || dose.prescription.exercises.length !== plan.exercises.length) {
+      retained[day] = null;
+      continue;
+    }
+    const fits = dose.prescription.exercises.every((exercise, index) => {
+      const planned = plan.exercises[index];
+      return planned?.movement === exercise.movement
+        && exercise.targets.length <= planned.targets.length
+        && exercise.targets.every((target, targetIndex) => target <= (planned.targets[targetIndex] ?? 0));
+    });
+    if (!fits) retained[day] = null;
+  }
+  return retained;
+}
+
 function carriedDayPlan(max: number, day: TrainingDay, source: Prescription | null, higher: boolean): Prescription | null {
   const fresh = initialPrescriptions(max)[day];
   if (!fresh || !source) return fresh;
@@ -403,6 +426,9 @@ export function applyRetestTransition(
   }
 
   const variation = variationEnds ? null : progress.variation;
+  const lastComparableDoses = higher
+    ? progress.lastComparableDoses
+    : retainDosesWithinPlan(progress.lastComparableDoses, prescriptions);
   const reset: Progress = {
     ...fresh,
     testedMax: max,
@@ -419,7 +445,7 @@ export function applyRetestTransition(
     offers: survivingOffers,
     acceptedAssistance: progress.acceptedAssistance,
     recovery,
-    lastComparableDoses: progress.lastComparableDoses,
+    lastComparableDoses,
     variation,
     plateauRetestEligible: false,
     lighterWeekEndsAt: progress.lighterWeekEndsAt,

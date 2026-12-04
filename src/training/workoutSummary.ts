@@ -25,7 +25,8 @@ function formatActualResult(result: LoggedExerciseResult | undefined): string[] 
   if (result.timedReps) {
     result.timedReps.forEach((reps, index) => {
       const skipped = result.skippedIntervals?.includes(index + 1);
-      details.push(skipped ? `Minute ${index + 1}: skipped` : `Minute ${index + 1}: ${reps} reps`);
+      if (skipped) details.push(`Minute ${index + 1}: skipped`);
+      else if (reps !== null) details.push(`Minute ${index + 1}: ${reps} reps`);
     });
   }
   if (result.skippedIntervals) {

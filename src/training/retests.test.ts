@@ -67,6 +67,21 @@ describe("v1.3 retest transitions", () => {
     expect(changed.prescriptions.solo?.exercises[0]?.targets).toEqual([1, 1, 1, 1, 1, 1]);
   });
 
+  it("does not revive a completed dose that a lower retest replaced", () => {
+    let progress = createProgress(7, 0);
+    progress.activeWorkout = null;
+    setTargets(progress, "solo", "strict", [3, 3, 3, 3, 3, 3]);
+    progress = open(progress, "completed-high-dose", 1);
+    progress = complete(progress, "completed-high-dose", 2, "comfortable");
+    expect(progress.lastComparableDoses.solo?.prescription.exercises[0]?.targets).toEqual([3, 3, 3, 3, 3, 3]);
+
+    progress = retest(progress, 5, 3);
+    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2]);
+    expect(progress.lastComparableDoses.solo).toBeNull();
+    progress = retest(progress, 6, 4);
+    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2]);
+  });
+
   it("enters exact maintenance targets at 30 and keeps those ceilings above 30", () => {
     const at29 = createProgress(29, 0);
     setTargets(at29, "A", "strict", [26, 15, 15]);

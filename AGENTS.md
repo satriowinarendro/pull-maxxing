@@ -19,14 +19,16 @@ Pull Maxxing is a mobile-first React, TypeScript, and Vite app that turns a test
 ## Development
 
 - Use Node 24 and `npm ci`. Run `npm run dev` for local development. Run `npm run build` and `npm run preview` to inspect the production build under `/pull-maxxing/`.
-- Run `npm run typecheck`, `npm run lint`, `npm run test:unit`, and `npm run test:e2e` as appropriate to the change. Playwright covers Chromium and WebKit. Install their binaries with `npx playwright install chromium webkit` when needed.
-- Use `vercel-composition-patterns` and `vercel-react-best-practices` for React work, `tdd` for behavior changes, and `web-design-guidelines` for accessibility and phone layout. Use `agent-browser` for exploratory browser checks and `grill-me` when a new product decision needs user input. The skill links and use cases are in the [v1.1 plan](docs/V1_1_PLAN.md#skills-to-apply).
+- Run `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run test:integration`, and `npm run build` for release verification.
+- React integration tests render the real `App` with browser storage. Use React Testing Library queries by role and accessible name first, then labels or text; drive actions with `userEvent.setup()` and await each interaction. Use `findBy*` for asynchronous UI and mark each jsdom test file with `// @vitest-environment jsdom` so unit tests keep the Node environment. The [React Testing Library guide](https://testing-library.com/docs/react-testing-library/intro/) and [user-event setup guide](https://testing-library.com/docs/user-event/setup/) are the references. Do not use jsdom tests to claim visual layout or cross-engine behavior.
+- Use the [agent-browser skill](https://github.com/vercel-labs/agent-browser/tree/main/skills/agent-browser) for simple targeted manual end-to-end checks only when unit and RTL tests cannot cover an affected behavior. Examples include phone-width layout or enlarged text, real keyboard focus or timer backgrounding, production `/pull-maxxing/` asset loading, and browser-native behavior such as the file picker. Keep these checks focused on the changed surface.
+- Use `vercel-composition-patterns` and `vercel-react-best-practices` for React work, `tdd` for behavior changes, and `web-design-guidelines` for accessibility and phone layout. Use `grill-me` when a new product decision needs user input. The skill links and use cases are in the [v1.1 plan](docs/V1_1_PLAN.md#skills-to-apply).
 - For implementation delegated under the v1.2 plan, use one fresh `gpt-6-luna` subagent at `max`. The primary agent reviews integration, sends fixes back to the same agent, and handles Git and release work. See the [handoff](docs/V1_2_IMPLEMENTATION_PLAN.md#handoff-and-ownership).
 
 ## Deploy
 
 Run release checks locally. Publish a release by running the deploy command manually.
 
-1. Use the verified release commit on `main`. Run the release checks in the [implementation plan](docs/IMPLEMENTATION_PLAN.md#verification-and-pages-release).
-2. Run `npm run deploy` from the repository root. It builds `dist/` and pushes it to `gh-pages`. GitHub Pages serves that branch from its root. The Vite base is `/pull-maxxing/`, and app tabs use hash navigation.
+1. Use the verified release commit on `main`. Run the current v1.3 acceptance checks in the [v1.3 implementation plan](docs/V1_3_IMPLEMENTATION_PLAN.md#acceptance-and-accuracy-checks).
+2. After the review gate is released, run `npm run deploy` from the repository root. It builds `dist/` and pushes it to `gh-pages`. GitHub Pages serves that branch from its root. The Vite base is `/pull-maxxing/`, and app tabs use hash navigation.
 3. Wait for the built-in Pages publishing run to succeed and confirm the public URL serves the new build. [Live app](https://satriowinarendro.github.io/pull-maxxing/)
