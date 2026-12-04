@@ -3,7 +3,7 @@ import type { Progress, Snapshot } from "./training/model";
 import type { TrainingAction } from "./training/progress";
 import { applyTrainingAction, createProgress } from "./training/progress";
 import {
-  clearUnreadableSnapshot,
+  clearSnapshotIfUnchanged,
   readSnapshot,
   restoreSnapshot,
   saveInitialProgress,
@@ -26,6 +26,7 @@ export interface ProgressController extends ViewState {
   progress: Progress | null;
   retry: () => void;
   clearUnreadableData: () => Promise<void>;
+  clearProgress: (expectedRaw: string | null, expectedSessionSnapshot: string | null) => Promise<{ ok: boolean; message?: string; changed?: boolean; raw?: string | null; sessionSnapshot?: string | null }>;
   createBaseline: (max: number, now: number, workoutId: string) => Promise<void>;
   dispatch: (action: TrainingAction) => Promise<void>;
   restore: (
@@ -119,13 +120,77 @@ export function useProgress(): ProgressController {
       setView((current) => ({ ...current, message: "Saved progress could not be cleared." }));
       return;
     }
-    const result = await clearUnreadableSnapshot(storage, latest.invalidRaw, lockManager());
+    const result = await clearSnapshotIfUnchanged(storage, latest.invalidRaw, "invalid", lockManager());
     if (result.status === "cleared") {
       setView({ health: "missing", snapshot: null, message: null, invalidRaw: null, raw: null });
     } else if (result.status === "changed") {
       setView({ ...viewFromRead(result.current), message: "Saved progress changed in another tab. The latest version was loaded." });
     } else {
       setView((current) => ({ ...current, message: result.message }));
+    }
+  }, []);
+
+  const clearProgress = useCallback(async (
+    expectedRaw: string | null,
+    expectedSessionSnapshot: string | null,
+  ): Promise<{ ok: boolean; message?: string; changed?: boolean; raw?: string | null; sessionSnapshot?: string | null }> => {
+    if (pendingRestore.current) return { ok: false, message: "Another progress change is in progress. Try again." };
+    const latest = currentView.current;
+    if (!latest.snapshot || latest.health === "loading" || latest.health === "missing" || latest.health === "invalid") {
+      return { ok: false, message: "There is no readable saved progress to clear." };
+    }
+    const currentSessionSnapshot = latest.health === "session-only" ? serialized(latest.snapshot) : null;
+    if (latest.raw !== expectedRaw || currentSessionSnapshot !== expectedSessionSnapshot) {
+      return { ok: false, message: "Progress changed after you opened this confirmation. Review the latest progress and confirm again.", changed: true, raw: latest.raw, sessionSnapshot: currentSessionSnapshot };
+    }
+    pendingRestore.current = true;
+    try {
+      if (latest.health === "session-only" || latest.health === "unavailable") {
+        if (currentView.current.snapshot !== latest.snapshot || currentView.current.raw !== expectedRaw) {
+          const newest = currentView.current;
+          return { ok: false, message: "Progress changed after you opened this confirmation. Review the latest progress and confirm again.", changed: true, raw: newest.raw, sessionSnapshot: newest.snapshot ? serialized(newest.snapshot) : null };
+        }
+        const storage = browserStorage();
+        if (storage) {
+          const saved = readSnapshot(storage);
+          if (saved.status === "unavailable") {
+            return { ok: false, message: "Browser storage is unavailable. Your progress for this visit is still available, but a saved copy could not be checked." };
+          }
+          if (expectedRaw === null && saved.status === "missing") {
+            // There is no disk copy to protect; clear only the current in-memory session.
+          } else if (saved.status !== "missing" && saved.raw === expectedRaw) {
+            const result = await clearSnapshotIfUnchanged(storage, expectedRaw!, saved.status, lockManager());
+            if (result.status === "changed") {
+              const message = "Saved progress changed in another tab. Your session progress is still available; review it and confirm the clear again.";
+              setView({ ...latest, raw: result.current.raw, message });
+              return { ok: false, message, changed: true, raw: result.current.raw, sessionSnapshot: currentSessionSnapshot };
+            }
+            if (result.status === "failed") return { ok: false, message: result.message };
+          } else if (saved.status !== "missing") {
+            const message = "Saved progress changed in another tab. Your session progress is still available; review it and confirm the clear again.";
+            setView({ ...latest, raw: saved.raw, message });
+            return { ok: false, message, changed: true, raw: saved.raw, sessionSnapshot: currentSessionSnapshot };
+          }
+        }
+        setView({ health: "missing", snapshot: null, message: null, invalidRaw: null, raw: null });
+        return { ok: true };
+      }
+      const storage = browserStorage();
+      if (!storage || expectedRaw === null) return { ok: false, message: "Saved progress could not be checked. Retry the clear." };
+      const result = await clearSnapshotIfUnchanged(storage, expectedRaw, "valid", lockManager());
+      if (result.status === "cleared") {
+        setView({ health: "missing", snapshot: null, message: null, invalidRaw: null, raw: null });
+        return { ok: true };
+      }
+      if (result.status === "changed") {
+        const message = "Saved progress changed in another tab. The latest version was loaded.";
+        const newest = viewFromRead(result.current);
+        setView({ ...newest, message });
+        return { ok: false, message, changed: true, raw: result.current.raw, sessionSnapshot: null };
+      }
+      return { ok: false, message: result.message };
+    } finally {
+      pendingRestore.current = false;
     }
   }, []);
 
@@ -195,7 +260,8 @@ export function useProgress(): ProgressController {
       });
       return;
     }
-    const result = await transactSnapshot(storage, snapshot.revision, (progress) => applyTrainingAction(progress, action), lockManager());
+      if (latest.raw === null) return;
+      const result = await transactSnapshot(storage, snapshot.revision, (progress) => applyTrainingAction(progress, action), latest.raw, lockManager());
     if (result.status === "saved" || result.status === "unchanged") {
       setView({ health: "ready", snapshot: result.snapshot, message: null, invalidRaw: null, raw: result.raw });
     } else if (result.status === "stale") {
@@ -276,5 +342,5 @@ export function useProgress(): ProgressController {
     }
   }, []);
 
-  return { ...view, progress: view.snapshot?.progress ?? null, retry, clearUnreadableData, createBaseline, dispatch, restore };
+  return { ...view, progress: view.snapshot?.progress ?? null, retry, clearUnreadableData, clearProgress, createBaseline, dispatch, restore };
 }

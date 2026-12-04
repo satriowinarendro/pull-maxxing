@@ -6,7 +6,7 @@ import { assistanceLabel } from "../exerciseContent";
 interface OfferCardProps {
   offer: Offer;
   progress: Progress;
-  onAccept: (offerId: string, movement?: import("../training/model").Movement, setup?: string) => void;
+  onAccept: (offerId: string, movement?: import("../training/model").Movement, setup?: string, choiceKind?: "sets" | "assistance", choiceId?: string) => void;
   onDecline: (offerId: string) => void;
 }
 
@@ -27,18 +27,18 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
         <h3 id={`offer-${offer.id}`}>Choose a movement to progress</h3>
         {offer.choices.map((choice) => {
           const detail = choice.kind === "sets"
-            ? choice.prescription.exercises.find((exercise) => exercise.movement === choice.movement)?.targets ?? []
-            : choice.targets;
+            ? formatTargets(choice.prescription.exercises.find((exercise) => exercise.movement === choice.movement)?.targets ?? [])
+            : `${choice.direction === "less" ? "Use a little less help" : "Use a little more help"} · ${formatTargets(choice.targets)}`;
           const needsSetup = choice.kind === "assistance" ? !choice.targetSetup
             : choice.movement === "rows" && choice.rowHeightLevel !== undefined && !choice.targetRowSetup;
           return (
-            <div className="movement-choice" key={choice.movement}>
-              <p><strong>{nameFor(choice.movement)}</strong>{detail.length ? ` · ${formatTargets(detail)}` : ""}</p>
+            <div className="movement-choice" key={choice.choiceId}>
+              <p><strong>{nameFor(choice.movement)}</strong>{detail ? ` · ${detail}` : ""}</p>
               {needsSetup && <label>Current setup: {choice.kind === "assistance" ? choice.sourceSetup : choice.sourceRowSetup}. Next safe setup
                 <input value={setup} maxLength={120} onChange={(event) => setSetup(event.currentTarget.value)} placeholder="Describe the repeatable change" />
               </label>}
               {choice.kind === "assistance" && <p>Adjust {assistanceLabel(choice.method).toLowerCase()} one repeatable step. You can decline if you do not have a safe next setup.</p>}
-              <button className="button button-primary" type="button" disabled={needsSetup && !setup.trim()} onClick={() => onAccept(offer.id, choice.movement, needsSetup ? setup : choice.kind === "assistance" ? choice.targetSetup : choice.targetRowSetup)}>Try this option</button>
+              <button className="button button-primary" type="button" disabled={needsSetup && !setup.trim()} onClick={() => onAccept(offer.id, choice.movement, needsSetup ? setup : choice.kind === "assistance" ? choice.targetSetup : choice.targetRowSetup, choice.kind, choice.choiceId)}>Try this option</button>
             </div>
           );
         })}

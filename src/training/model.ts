@@ -38,9 +38,9 @@ export const VariationSchema = z.discriminatedUnion("kind", [
     day: z.enum(["solo", "A"]),
     load: z.number().positive().finite(),
     unit: z.enum(["kg", "lb"]),
-    previouslyPracticed: z.literal(true),
-    equipmentReady: z.literal(true),
-    coachSupervised: z.literal(true),
+    previouslyPracticed: z.boolean(),
+    equipmentReady: z.boolean(),
+    coachSupervised: z.boolean(),
   }),
   z.object({ kind: z.literal("timed"), day: z.literal("B") }),
 ]);
@@ -49,6 +49,7 @@ export type Variation = z.infer<typeof VariationSchema>;
 const OfferChoiceSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("sets"),
+    choiceId: z.string().min(1),
     movement: z.enum(MOVEMENTS),
     source: PrescriptionSchema,
     prescription: PrescriptionSchema,
@@ -59,6 +60,7 @@ const OfferChoiceSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("assistance"),
+    choiceId: z.string().min(1),
     movement: z.literal("assisted"),
     source: PrescriptionSchema,
     method: z.enum(ASSISTANCE_METHODS),
@@ -69,33 +71,6 @@ const OfferChoiceSchema = z.discriminatedUnion("kind", [
     targetSetup: SetupTextSchema.optional(),
     reason: z.enum(["progression", "difficult", "restoration"]),
     assistanceLevel: SafeCountSchema,
-  }),
-]);
-
-const OfferV2Schema = z.discriminatedUnion("kind", [
-  z.object({
-    id: z.string().min(1),
-    kind: z.literal("sets"),
-    day: z.enum(DAYS),
-    prescription: PrescriptionSchema,
-    reason: z.enum(["progression", "difficult"]),
-    createdAt: DateTimestampSchema,
-  }),
-  z.object({
-    id: z.string().min(1),
-    kind: z.literal("assistance"),
-    day: z.enum(DAYS),
-    movement: z.literal("assisted"),
-    method: z.enum(ASSISTANCE_METHODS),
-    direction: z.enum(["more", "less"]),
-    targets: z.array(z.number().int().positive()).min(1),
-    createdAt: DateTimestampSchema,
-  }),
-  z.object({
-    id: z.string().min(1),
-    kind: z.literal("lighter-week"),
-    durationDays: z.literal(7),
-    createdAt: DateTimestampSchema,
   }),
 ]);
 
@@ -158,7 +133,7 @@ export const AcceptedAssistanceSchema = z.object({
   acceptedAt: DateTimestampSchema,
 });
 
-const LoggedExerciseSchemaV2 = z.object({
+const LoggedExerciseSchema = z.object({
   movement: z.enum(MOVEMENTS),
   sets: z.array(z.number().int().positive()).min(1),
 });
@@ -190,32 +165,25 @@ export const LoggedExerciseResultSchema = z.object({
   skippedIntervals: z.array(SafeCountSchema).optional(),
   negativeSeconds: z.array(z.number().positive().finite()).max(2).optional(),
   negativeControl: z.array(z.boolean()).max(2).optional(),
+  supportedTopHold: z.boolean().optional(),
 });
 export type LoggedExerciseResult = z.infer<typeof LoggedExerciseResultSchema>;
 
-export const WorkoutHistoryEntryV1Schema = z.object({
+const WorkoutHistoryFieldsSchema = z.object({
   id: z.string().min(1),
   workoutId: z.string().min(1),
   completedAt: DateTimestampSchema,
   day: z.enum(DAYS),
   feedback: z.enum(FEEDBACK),
-  exercises: z.array(LoggedExerciseSchemaV2),
+  exercises: z.array(LoggedExerciseSchema),
   wasLighterWeek: z.boolean(),
 });
-export type WorkoutHistoryEntryV1 = z.infer<typeof WorkoutHistoryEntryV1Schema>;
 
 export const WorkoutTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("milestone"), reps: z.number().int().positive() }),
   z.object({ kind: z.literal("maintenance") }),
-  z.object({ kind: z.literal("unrecorded") }),
 ]);
 export type WorkoutTarget = z.infer<typeof WorkoutTargetSchema>;
-
-const WorkoutEntryV2Schema = z.object({
-  ...WorkoutHistoryEntryV1Schema.shape,
-  kind: z.literal("workout"),
-  target: WorkoutTargetSchema,
-});
 
 export const RetestEntrySchema = z.object({
   kind: z.literal("retest"),
@@ -227,10 +195,8 @@ export const RetestEntrySchema = z.object({
   summary: z.string().max(240).optional(),
 });
 
-const HistoryEntryV2Schema = z.discriminatedUnion("kind", [WorkoutEntryV2Schema, RetestEntrySchema]);
-
 const WorkoutEntrySchema = z.object({
-  ...WorkoutHistoryEntryV1Schema.shape,
+  ...WorkoutHistoryFieldsSchema.shape,
   kind: z.literal("workout"),
   target: WorkoutTargetSchema,
   completionConfirmed: z.boolean(),
@@ -298,20 +264,13 @@ const LastComparableDosesSchema = z.object({
   B: LastComparableDoseSchema.nullable(),
 });
 
-const ProgressFieldsV2 = {
+const ProgressCoreFields = {
   testedMax: SafeCountSchema,
   testedAt: DateTimestampSchema,
   assistance: z.enum(ASSISTANCE_METHODS),
   prescriptions: DayValuesSchema,
   comfortableStreaks: z.object({ solo: SafeCountSchema, A: SafeCountSchema, B: SafeCountSchema }),
   difficultStreak: SafeCountSchema,
-  offers: z.array(OfferV2Schema),
-  acceptedAssistance: z.object({
-    method: z.enum(ASSISTANCE_METHODS),
-    direction: z.enum(["more", "less"]),
-    targets: z.array(z.number().int().positive()).min(1),
-    acceptedAt: DateTimestampSchema,
-  }).nullable(),
   lighterWeekEndsAt: DateTimestampSchema.nullable(),
   retestDeferredUntil: DateTimestampSchema.nullable(),
   activeDay: z.enum(DAYS),
@@ -319,17 +278,8 @@ const ProgressFieldsV2 = {
   confirmedHistoryId: z.string().min(1).nullable(),
 };
 
-export const ProgressV1Schema = z.object({
-  ...ProgressFieldsV2,
-  history: z.array(WorkoutHistoryEntryV1Schema),
-});
-export const ProgressV2Schema = z.object({
-  ...ProgressFieldsV2,
-  history: z.array(HistoryEntryV2Schema),
-});
-
 export const ProgressSchema = z.object({
-  ...ProgressFieldsV2,
+  ...ProgressCoreFields,
   offers: z.array(OfferSchema),
   acceptedAssistance: AcceptedAssistanceSchema.nullable(),
   assistanceLevel: SafeCountSchema,
@@ -345,24 +295,12 @@ export const ProgressSchema = z.object({
 });
 export type Progress = z.infer<typeof ProgressSchema>;
 
-export const SnapshotV1Schema = z.object({
-  version: z.literal(1),
-  revision: z.number().int().safe().nonnegative(),
-  progress: ProgressV1Schema,
-});
-export const SnapshotV2Schema = z.object({
-  version: z.literal(2),
-  revision: z.number().int().safe().nonnegative(),
-  progress: ProgressV2Schema,
-});
 export const SnapshotSchema = z.object({
   version: z.literal(3),
   revision: z.number().int().safe().nonnegative(),
   progress: ProgressSchema,
 });
 export type Snapshot = z.infer<typeof SnapshotSchema>;
-export type SnapshotV1 = z.infer<typeof SnapshotV1Schema>;
-export type SnapshotV2 = z.infer<typeof SnapshotV2Schema>;
 
 export function emptyPrescriptions(): Progress["prescriptions"] {
   return { solo: null, A: null, B: null };

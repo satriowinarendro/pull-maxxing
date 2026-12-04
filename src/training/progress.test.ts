@@ -31,6 +31,54 @@ function comfortableTwice(progress: Progress, day: TrainingDay, label: string, n
 }
 
 describe("saved workout progression", () => {
+  it("offers a repeatable lower-support setup after two smooth beginner descents", () => {
+    let progress = createProgress(0, 0, "smooth-one");
+    const smoothResult = [{ movement: "assisted" as const, negativeSeconds: [3, 3], negativeControl: [true, true] }];
+    const first = progress.activeWorkout!;
+    progress = applyTrainingAction(progress, {
+      type: "CHECK_IN", workoutId: first.id, day: first.day, feedback: "comfortable", now: 1,
+      historyId: "smooth-history-one", offerId: "smooth-offer-one", results: smoothResult,
+    });
+    progress = open(progress, "smooth-two", 2);
+    const second = progress.activeWorkout!;
+    progress = applyTrainingAction(progress, {
+      type: "CHECK_IN", workoutId: second.id, day: second.day, feedback: "comfortable", now: 3,
+      historyId: "smooth-history-two", offerId: "smooth-offer-two", results: smoothResult,
+    });
+
+    const offer = progress.offers[0];
+    expect(offer?.kind).toBe("movement-choice");
+    if (offer?.kind !== "movement-choice") throw new Error("Expected movement choices");
+    expect(offer.choices).toContainEqual(expect.objectContaining({
+      kind: "assistance", movement: "assisted", direction: "less", targets: [5, 5],
+      sourceSetup: "Same stable foot support", reason: "progression",
+    }));
+    const choiceIds = offer.choices.map((choice) => choice.choiceId);
+    expect(new Set(choiceIds).size).toBe(choiceIds.length);
+    const descentChoice = offer.choices.find((choice) => choice.choiceId === "assistance:descent");
+    expect(descentChoice).toBeDefined();
+    const accepted = applyTrainingAction(progress, {
+      type: "ACCEPT_OFFER", offerId: offer.id, movement: "assisted", choiceKind: "assistance",
+      choiceId: "assistance:descent", setup: "Lower stable foot platform", now: 4,
+    });
+    expect(accepted.assistanceLevel).toBe(progress.assistanceLevel + 1);
+    expect(accepted.assistanceSetups.foot).toBe("Lower stable foot platform");
+    expect(accepted.prescriptions.solo?.exercises.find((exercise) => exercise.movement === "assisted")?.targets).toEqual([5, 5]);
+  });
+
+  it("offers more support after an uncontrolled beginner descent and excludes it from carryover", () => {
+    const progress = createProgress(0, 0, "uncontrolled");
+    const active = progress.activeWorkout!;
+    const checked = applyTrainingAction(progress, {
+      type: "CHECK_IN", workoutId: active.id, day: active.day, feedback: "comfortable", now: 1,
+      historyId: "uncontrolled-history", offerId: "uncontrolled-offer",
+      results: [{ movement: "assisted", negativeSeconds: [3, 1], negativeControl: [true, false] }],
+    });
+    expect(checked.comfortableStreaks.solo).toBe(0);
+    expect(checked.history[0]?.kind === "workout" && checked.history[0].completionConfirmed).toBe(true);
+    expect(checked.offers[0]).toMatchObject({ kind: "assistance", direction: "more", targets: [5, 5] });
+  });
+
   it("offers one Day Solo increase after two comfortable completions and accepts it without changing the tested max", () => {
     let progress = createProgress(7, 100, "first");
     progress = complete(progress, "comfortable", "one", 100);

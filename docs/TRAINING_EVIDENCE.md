@@ -145,7 +145,7 @@ Within each target range, the count is the number of distinct files that recomme
 | Current clean max | Connection to the sources | App decision |
 | --- | --- | --- |
 | 0–4 | Rows, assisted reps and controlled lowering recur. One source explicitly introduces full reps once the first is available, and another returns to assistance when form breaks down around three. [13] · [14] | The app starts with assistance and rows at 0–2, then leads with strict singles or doubles at 3–4. The thresholds and drill doses are product choices. |
-| 5–9 | Short, repeatable sets recur, with the closest worked examples at a max of five. [01] · [08] · [09] | The app starts with four doubles at 5–6 and four triples at 7–9. These starting volumes and check-in rules are app choices. |
+| 5–9 | Short, repeatable sets recur, with the closest worked examples at a max of five. [01] · [08] · [09] | The app starts with four doubles at 5–6 and six doubles at 7–9. It turns one double into a triple at a time, then adds two sets. These starting volumes and check-in rules are app choices. |
 | 10–29 | One coach gives a two-session plan for 25 from a worked max of ten. The athlete aiming for 30+ also combined longer and shorter work. [12] · [06] | The app alternates a longer-set day with a short-set day. Its percentages, progression limits and extension through 29 are product choices. |
 | 30+ | The sources here describe reaching or surpassing 30. [06] · [07] | The app bases maintenance on a max of 30. The transcript collection supplies no tested maintenance dose. |
 

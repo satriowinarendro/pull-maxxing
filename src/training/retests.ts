@@ -26,10 +26,6 @@ export interface RetestPreview {
   displayedPrescription: Prescription | null;
   lighterWeekEndsAt: number | null;
   wasLighterWeek: boolean;
-  legacyChoiceRequired: boolean;
-  legacyChoice: "continue" | "adopt" | null;
-  legacyCurrentPrescription: Prescription | null;
-  legacyAdoptPrescription: Prescription | null;
   variationEnds: boolean;
 }
 
@@ -66,18 +62,6 @@ function samePrescription(left: Prescription | null | undefined, right: Prescrip
 function sameStructure(left: Prescription | null | undefined, right: Prescription | null | undefined): boolean {
   return Boolean(left && right && left.day === right.day && left.exercises.length === right.exercises.length
     && left.exercises.every((exercise, index) => right.exercises[index]?.movement === exercise.movement));
-}
-
-function isSharedShortStep(prescription: Prescription | null | undefined): boolean {
-  const strict = prescription?.exercises.find((exercise) => exercise.movement === "strict");
-  return Boolean(strict && SHORT_SET_SEQUENCE.some((step) => step.length === strict.targets.length
-    && step.every((target, index) => target === strict.targets[index])));
-}
-
-function needsLegacyShortSetChoice(progress: Progress, max: number): boolean {
-  return max > progress.testedMax && max >= 5 && max <= 9 && progress.testedMax >= 5 && progress.testedMax <= 9
-    && !progress.recovery.solo.length && !isSharedShortStep(progress.prescriptions.solo)
-    && latestComparableDose(progress, "solo") === null;
 }
 
 function prescriptionFromEntry(entry: Extract<HistoryEntry, { kind: "workout" }>): Prescription {
@@ -190,6 +174,30 @@ function carriedDayPlan(max: number, day: TrainingDay, source: Prescription | nu
   return { ...fresh, exercises };
 }
 
+function clampReturnPrescription(max: number, day: TrainingDay, prescription: Prescription): Prescription | null {
+  const fresh = initialPrescriptions(max)[day];
+  if (!fresh) return null;
+  const maxSets = day === "B" && max >= 30 ? 5 : day === "B" ? 6 : max <= 4 ? 3 : day === "solo" ? 8 : 3;
+  return {
+    ...prescription,
+    exercises: prescription.exercises.flatMap((exercise) => {
+      if (!fresh.exercises.some((candidate) => candidate.movement === exercise.movement)) return [];
+      const cap = exercise.movement === "assisted" ? 8
+        : exercise.movement === "rows" ? 10
+          : day === "A" ? max >= 30 ? 21 : Math.min(max - 1, Math.round(max * 0.9))
+            : day === "B" ? max >= 30 ? 9 : Math.round(max * 0.3)
+              : max <= 4 ? Math.max(1, max - 1) : 3;
+      const targets = exercise.targets.slice(0, maxSets).map((target, index) => {
+        const setCap = day === "A" && exercise.movement === "strict" && index > 0
+          ? max >= 30 ? 15 : Math.round(max * 0.5)
+          : cap;
+        return Math.max(1, Math.min(setCap, target));
+      });
+      return [{ ...exercise, targets }];
+    }),
+  };
+}
+
 function compatibleVariation(progress: Progress, max: number, nextPlan: string) {
   const variant = progress.variation;
   if (!variant) return true;
@@ -227,7 +235,7 @@ function recoveryForRetest(progress: Progress, max: number, prescriptions: Progr
     const current = prescriptions[day];
     if (!current) continue;
     recovery[day] = progress.recovery[day].flatMap((step) => {
-      const target = carriedDayPlan(max, day, step.prescription, true);
+      const target = clampReturnPrescription(max, day, step.prescription);
       if (!target) return [];
       const setupRestores = step.assistanceLevel !== progress.assistanceLevel
         || step.rowHeightLevel !== progress.rowHeightLevel
@@ -277,7 +285,6 @@ export function applyRetestTransition(
   now: number,
   workoutId: string,
   historyId: string,
-  legacyChoice?: "continue" | "adopt",
 ): RetestTransition {
   if (!Number.isSafeInteger(max) || max < 0 || progress.history.some((entry) => entry.id === historyId)) {
     return { progress, outcome: "same", summary: "No retest changes were applied." };
@@ -292,7 +299,7 @@ export function applyRetestTransition(
     : !samePlan ? "new-plan"
       : max > previousMax ? "higher-same-plan" : "lower-same-plan";
   const variationEnds = !compatibleVariation(progress, max, newRange);
-  let summary = summaryFor(max, outcome, variationEnds);
+  const summary = summaryFor(max, outcome, variationEnds);
   const retest: RetestEntry = {
     kind: "retest",
     id: historyId,
@@ -333,20 +340,16 @@ export function applyRetestTransition(
       prescriptions[day] = carriedDayPlan(max, day, source, higher && !recovering);
     }
     activeDay = progress.activeDay;
-    if (legacyChoice === "continue" && needsLegacyShortSetChoice(progress, max)) {
-      prescriptions.solo = progress.prescriptions.solo;
-      summary = `Recorded ${max}. Your current workout stays in place; repeat it or adopt the new sequence when you are ready.`;
-    } else if (legacyChoice === "adopt" && needsLegacyShortSetChoice(progress, max)) {
-      summary = `Recorded ${max}. You chose the new short-set entry; completed work will guide later steps.`;
-    }
   } else if (adjacentMaintenanceBoundary) {
     for (const day of ["A", "B"] as const) {
       const current = progress.prescriptions[day];
       const completed = latestComparableDose(progress, day)?.prescription ?? null;
-      const source = progress.recovery[day].length > 0 ? current : completed;
+      const source = progress.recovery[day].length > 0 ? current : completed ?? current;
       if (!sameStructure(fresh.prescriptions[day], source)) continue;
       prescriptions[day] = carriedDayPlan(max, day, source, higher);
     }
+  } else if (max <= 4 && previousMax <= 4 && max < previousMax) {
+    prescriptions.solo = carriedDayPlan(max, "solo", progress.prescriptions.solo, false);
   } else if (previousMax <= 2 && max >= 3 && max <= 4) {
     const completed = latestComparableDose(progress, "solo")?.prescription;
     const assisted = completed?.exercises.find((exercise) => exercise.movement === "assisted");
@@ -441,20 +444,9 @@ export function applyRetestTransition(
 }
 
 export function previewRetest(progress: Progress, max: number, now = progress.testedAt, revision = 0): RetestPreview {
-  return previewRetestChoice(progress, max, now, revision);
-}
-
-export function previewRetestChoice(
-  progress: Progress,
-  max: number,
-  now = progress.testedAt,
-  revision = 0,
-  legacyChoice: "continue" | "adopt" | null = null,
-): RetestPreview {
-  const transition = applyRetestTransition(progress, max, now, "retest-preview-workout", "retest-preview-history", legacyChoice ?? undefined);
+  const transition = applyRetestTransition(progress, max, now, "retest-preview-workout", "retest-preview-history");
   const underlying = transition.progress.prescriptions[transition.progress.activeDay];
   const wasLighterWeek = transition.progress.lighterWeekEndsAt !== null && now < transition.progress.lighterWeekEndsAt;
-  const legacyChoiceRequired = needsLegacyShortSetChoice(progress, max);
   return {
     previousMax: progress.testedMax,
     newMax: max,
@@ -471,10 +463,6 @@ export function previewRetestChoice(
     displayedPrescription: underlying ? (wasLighterWeek ? lighterPrescription(underlying) : underlying) : null,
     lighterWeekEndsAt: transition.progress.lighterWeekEndsAt,
     wasLighterWeek,
-    legacyChoiceRequired,
-    legacyChoice,
-    legacyCurrentPrescription: legacyChoiceRequired ? progress.prescriptions.solo : null,
-    legacyAdoptPrescription: legacyChoiceRequired ? initialPrescriptions(max).solo : null,
     variationEnds: Boolean(progress.variation && !transition.progress.variation),
   };
 }

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import type { Snapshot, WorkoutEntry } from "../training/model";
-import { feedbackLabel, movementLabel } from "../training/labels";
-import { formatTargets } from "../training/program";
+import { feedbackLabel } from "../training/labels";
 import { decodeSnapshotJSON } from "../storage";
 import type { ProgressController } from "../useProgress";
+import { WorkoutExerciseSummary } from "./WorkoutExerciseSummary";
+import { workoutExerciseSummaries } from "../training/workoutSummary";
 
 const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
@@ -20,6 +21,7 @@ interface ProgressBackupProps {
   currentRaw: string | null;
   sessionOnly: boolean;
   onRestore: ProgressController["restore"];
+  onClearProgress: ProgressController["clearProgress"];
 }
 
 type BackupToast = { kind: "success" | "error"; message: string };
@@ -74,10 +76,9 @@ function BackupSummary({ label, snapshot, empty }: {
                 <p>Check-in <strong>{feedbackLabel[latest.feedback]}</strong></p>
                 {latest.exercises.length > 0 && (
                   <ul>
-                    {latest.exercises.map((exercise, index) => (
-                      <li key={`${exercise.movement}-${index}`}>
-                        <span>{movementLabel[exercise.movement]}</span>
-                        <strong>{formatTargets(exercise.sets)}</strong>
+                    {workoutExerciseSummaries(latest).map((exercise) => (
+                      <li key={`${exercise.movement}`}>
+                        <WorkoutExerciseSummary exercise={exercise} />
                       </li>
                     ))}
                   </ul>
@@ -116,7 +117,7 @@ function Toast({ toast, onDismiss }: { toast: BackupToast | null; onDismiss: () 
   );
 }
 
-export function ProgressBackup({ available, currentSnapshot, currentRaw, sessionOnly, onRestore }: ProgressBackupProps) {
+export function ProgressBackup({ available, currentSnapshot, currentRaw, sessionOnly, onRestore, onClearProgress }: ProgressBackupProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -124,10 +125,12 @@ export function ProgressBackup({ available, currentSnapshot, currentRaw, session
   const returnFocus = useRef(false);
   const readSequence = useRef(0);
   const restoring = useRef(false);
+  const clearing = useRef(false);
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [toast, setToast] = useState<BackupToast | null>(null);
   const [pending, setPending] = useState(false);
+  const [clearConfirmation, setClearConfirmation] = useState<{ expectedRaw: string | null; expectedSessionSnapshot: string | null } | null>(null);
   const comparing = preview !== null;
 
   useEffect(() => {
@@ -158,6 +161,7 @@ export function ProgressBackup({ available, currentSnapshot, currentRaw, session
     readSequence.current += 1;
     returnFocus.current = true;
     setPreview(null);
+    setClearConfirmation(null);
     setOpen(false);
     dialog.current?.close();
   };
@@ -226,6 +230,29 @@ export function ProgressBackup({ available, currentSnapshot, currentRaw, session
     }
   };
 
+  const clearProgress = async () => {
+    if (!clearConfirmation || clearing.current) return;
+    clearing.current = true;
+    setPending(true);
+    setToast(null);
+    try {
+      const result = await onClearProgress(clearConfirmation.expectedRaw, clearConfirmation.expectedSessionSnapshot);
+      if (result.ok) {
+        closeSheet();
+        setToast({ kind: "success", message: "Saved progress cleared. You can set a new baseline when you’re ready." });
+      } else {
+        setToast({ kind: "error", message: result.message ?? "Couldn’t clear saved progress. Try again." });
+        setClearConfirmation(null);
+      }
+    } catch {
+      setToast({ kind: "error", message: "Couldn’t clear saved progress. Try again." });
+      setClearConfirmation(null);
+    } finally {
+      clearing.current = false;
+      setPending(false);
+    }
+  };
+
   const replacing = currentSnapshot !== null || currentRaw !== null;
   return (
     <>
@@ -266,6 +293,25 @@ export function ProgressBackup({ available, currentSnapshot, currentRaw, session
                 </button>
                 <p id="backup-file-hint">JSON files up to 5 MiB.</p>
                 <input ref={fileInput} name="backup-file" type="file" accept=".json,application/json" hidden onChange={(event) => void selectFile(event)} />
+                {currentSnapshot && (
+                  <div className="clear-progress-action">
+                    {!clearConfirmation ? (
+                      <button className="button button-danger" type="button" disabled={pending} onClick={() => setClearConfirmation({
+                        expectedRaw: currentRaw,
+                        expectedSessionSnapshot: sessionOnly ? JSON.stringify(currentSnapshot) : null,
+                      })}>Clear all saved progress</button>
+                    ) : (
+                      <div className="clear-confirm" role="group" aria-labelledby="clear-progress-title" aria-describedby="clear-progress-copy">
+                        <h3 id="clear-progress-title">Clear all saved progress?</h3>
+                        <p id="clear-progress-copy">This deletes your tested max, workouts, check-ins, progression settings and current plan from this browser. It cannot be undone. Export a backup first if you want to keep a copy.{sessionOnly && " If browser storage is unavailable, this clears progress for this visit only; any matching saved copy is removed only when it has not changed."}</p>
+                        <div className="button-row">
+                          <button className="button button-danger" type="button" disabled={pending} onClick={() => void clearProgress()}>{pending ? "Clearing…" : "Confirm and clear progress"}</button>
+                          <button className="button" type="button" disabled={pending} onClick={() => setClearConfirmation(null)}>Keep progress</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

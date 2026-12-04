@@ -1,32 +1,34 @@
-import type { AssistanceMethod, Feedback, Prescription, Progress, TrainingDay, GuideMovement, Variation } from "../training/model";
+import type { Feedback, LoggedExerciseResult, Progress, TrainingDay, GuideMovement, Variation } from "../training/model";
+import type { DisplayedWorkout } from "../training/progress";
 import { currentPrescription } from "../training/progress";
 import { isAlternatingPlan, isRetestDue } from "../training/model";
-import { DAY_NAMES, FINAL_MILESTONE, milestoneText, restRange } from "../training/program";
+import { DAY_NAMES, FINAL_MILESTONE, formatTargets, milestoneText, restRange } from "../training/program";
 import { assistanceLabel } from "../exerciseContent";
 import { ExerciseCard } from "./ExerciseCard";
 import { OfferCard } from "./OfferCard";
+import { WorkoutCheckIn } from "./WorkoutCheckIn";
+import { VariationPanel } from "./VariationPanel";
+import { plateauOptionsAvailable } from "../training/variations";
+
+const feedbackOptions: { value: Feedback; label: string }[] = [
+  { value: "comfortable", label: "Comfortable" },
+  { value: "about-right", label: "About right" },
+  { value: "too-hard", label: "Too hard" },
+];
 
 interface WorkoutScreenProps {
   progress: Progress;
   now: number;
   onSwitchDay: (day: TrainingDay) => void;
-  onFeedback: (feedback: Feedback, workoutId: string, day: TrainingDay, displayed: {
-    prescription: Prescription; wasLighterWeek: boolean; variation: Variation | null;
-    assistanceMethod: AssistanceMethod; assistanceSetup: string; rowSetup: string;
-  }) => void;
+  onFeedback: (feedback: Feedback, workoutId: string, day: TrainingDay, displayed: DisplayedWorkout, results?: LoggedExerciseResult[], difficultMovement?: import("../training/model").Movement) => void;
   onOpenWorkout: () => void;
   onOpenGuide: (movement: GuideMovement) => void;
   onOpenProgress: () => void;
-  onAcceptOffer: (offerId: string, movement?: import("../training/model").Movement, setup?: string) => void;
+  onAcceptOffer: (offerId: string, movement?: import("../training/model").Movement, setup?: string, choiceKind?: "sets" | "assistance", choiceId?: string) => void;
   onDeclineOffer: (offerId: string) => void;
   onDismissAssistance: () => void;
+  onSetVariation: (variation: Variation | null) => void;
 }
-
-const feedbackOptions: { value: Feedback; label: string; detail: string }[] = [
-  { value: "comfortable", label: "Comfortable", detail: "About two clean reps left" },
-  { value: "about-right", label: "About right", detail: "A good level of effort" },
-  { value: "too-hard", label: "Too hard", detail: "The work was difficult today" },
-];
 
 function formatDate(timestamp: number): string {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(timestamp);
@@ -63,6 +65,7 @@ export function WorkoutScreen({
   onAcceptOffer,
   onDeclineOffer,
   onDismissAssistance,
+  onSetVariation,
 }: WorkoutScreenProps) {
   const currentWorkout = currentPrescription(progress, now);
   const milestone = milestoneText(progress.testedMax);
@@ -74,6 +77,7 @@ export function WorkoutScreen({
   const openWorkoutLabel = progress.activeDay === "solo" ? "Open workout" : `Open ${DAY_NAMES[progress.activeDay]} workout`;
 
   if (!currentWorkout || !activeWorkout) {
+    const atCap = plateauOptionsAvailable(progress);
     return (
       <div className="screen-content">
         <section className="milestone-heading">
@@ -81,6 +85,15 @@ export function WorkoutScreen({
           <h1>{milestone === null ? `${FINAL_MILESTONE}-rep milestone reached` : `Next milestone · ${milestone}`}</h1>
         </section>
         <ConfirmedWorkout progress={progress} />
+        {(due || atCap) && <section className="panel plateau-prompt" aria-labelledby="plateau-prompt-title">
+          <p className="eyebrow">{due ? "Four-week check-in" : "Progression check-in"}</p>
+          <h2 id="plateau-prompt-title">{due ? "A retest is ready" : "You reached a workout cap"}</h2>
+          <p>{due ? "Record a fresh clean-rep max, preview how your workout would change, or repeat your current dose when you are ready." : "Repeat this workout, record a retest, or explore an optional training variation from today’s workout."}</p>
+          <div className="button-row">
+            <button className="button button-primary" type="button" onClick={onOpenProgress}>View retest and progress options</button>
+            {atCap && <button className="button" type="button" onClick={onOpenWorkout}>Open workout and options</button>}
+          </div>
+        </section>}
         <section className="panel milestone-reached">
           <p className="eyebrow">Tested max</p>
           <h2>{progress.testedMax} clean {progress.testedMax === 1 ? "rep" : "reps"}</h2>
@@ -95,11 +108,18 @@ export function WorkoutScreen({
         </section>
         {activeLighterWeek && <p className="status-note">Lighter week active until {formatDateTime(progress.lighterWeekEndsAt!)}. Your usual sets return then.</p>}
         {visibleOffers.map((offer) => <OfferCard key={offer.id} offer={offer} progress={progress} onAccept={onAcceptOffer} onDecline={onDeclineOffer} />)}
+        {progress.testedMax === 1 && <aside className="optional-single-guidance">
+          <p>After warming up, you may practice one strict pull-up while fresh. It is optional skill work, not a new max. Stop if the rep slows or loses range.</p>
+          <button className="text-button" type="button" onClick={() => onOpenGuide("strict")}>View strict pull-up form</button>
+        </aside>}
       </div>
     );
   }
 
-  const rest = restRange(progress.testedMax, activeWorkout.day);
+  const activeVariation = !activeLighterWeek && progress.variation?.day === activeWorkout.day ? progress.variation : null;
+  const shortSetTargets = currentWorkout.exercises.find((exercise) => exercise.movement === "strict")?.targets;
+  const shortSetTotal = shortSetTargets?.reduce((sum, target) => sum + target, 0);
+  const rest = activeVariation?.kind === "timed" ? { minimum: 1, maximum: 1 } : restRange(progress.testedMax, activeWorkout.day);
 
   return (
     <div className="screen-content training-screen">
@@ -130,6 +150,9 @@ export function WorkoutScreen({
         <div>
           <p className="eyebrow">{milestone ? "Next milestone" : "Milestone reached"}</p>
           <h2>{milestone ?? `${FINAL_MILESTONE} clean pull-ups`}</h2>
+          {progress.testedMax >= 5 && progress.testedMax <= 9 && !activeLighterWeek && !activeVariation && shortSetTargets && shortSetTotal !== undefined && (
+            <p className="planned-volume">Today · {formatTargets(shortSetTargets)} · {shortSetTotal} total reps</p>
+          )}
         </div>
         <p className="tested-max-label">Tested max <strong>{progress.testedMax}</strong></p>
       </section>
@@ -161,6 +184,10 @@ export function WorkoutScreen({
         </aside>
       )}
 
+      {progress.testedMax === 1 && <aside className="optional-single-guidance">
+        <p>After warming up, you may practice one strict pull-up while fresh. It is optional skill work, not a new max. Stop if the rep slows or loses range.</p>
+        <button className="text-button" type="button" onClick={() => onOpenGuide("strict")}>View strict pull-up form</button>
+      </aside>}
       {progress.testedMax === 2 && <p className="optional-single-guidance">After warming up, you can try 1–2 optional strict singles before assisted work. Rest between singles and skip the second if the first feels hard.</p>}
       {progress.testedMax >= 3 && progress.testedMax <= 4 && <p className="optional-single-guidance">If your strict reps slow down or lose range, finish your work with assistance.</p>}
       <p className="warmup-reminder">Take a moment to warm up before your first set. It helps prepare your body for exercise and may reduce your risk of injury.</p>
@@ -199,9 +226,12 @@ export function WorkoutScreen({
             targets={exercise.targets}
             rest={rest}
             assistance={progress.assistance}
+            assistanceSetup={progress.assistanceSetups[progress.assistance]}
+            rowSetup={progress.rowSetup}
             isFirst={index === 0}
             workoutKey={`${activeWorkout.id}-${activeWorkout.day}`}
             onOpenGuide={onOpenGuide}
+            variation={activeVariation}
           />
         ))}
       </div>
@@ -210,33 +240,18 @@ export function WorkoutScreen({
 
       {visibleOffers.map((offer) => <OfferCard key={offer.id} offer={offer} progress={progress} onAccept={onAcceptOffer} onDecline={onDeclineOffer} />)}
 
-      {progress.activeWorkout && (
-        <section className="panel check-in" aria-labelledby="check-in-title">
-          <p className="eyebrow">Optional check-in</p>
-          <h2 id="check-in-title">How did it feel?</h2>
-          <p>Comfortable means you finished the prescribed work with good form and could have done about two more clean reps.</p>
-          <div className="feedback-grid">
-            {feedbackOptions.map((option) => (
-              <button
-                className="feedback-choice"
-                key={option.value}
-                type="button"
-                onClick={() => onFeedback(option.value, activeWorkout.id, activeWorkout.day, {
-                  prescription: currentWorkout,
-                  wasLighterWeek: activeLighterWeek,
-                  variation: progress.variation?.day === activeWorkout.day ? progress.variation : null,
-                  assistanceMethod: progress.assistance,
-                  assistanceSetup: progress.assistanceSetups[progress.assistance],
-                  rowSetup: progress.rowSetup,
-                })}
-              >
-                <strong>{option.label}</strong>
-                <span>{option.detail}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      {progress.activeWorkout && <WorkoutCheckIn
+        key={`${activeWorkout.id}:${activeWorkout.day}:${activeLighterWeek}:${JSON.stringify(activeVariation)}:${progress.assistance}:${progress.assistanceSetups[progress.assistance]}:${progress.rowSetup}:${JSON.stringify(currentWorkout)}`}
+        progress={progress}
+        workoutId={activeWorkout.id}
+        day={activeWorkout.day}
+        prescription={currentWorkout}
+        variation={activeVariation}
+        wasLighterWeek={activeLighterWeek}
+        onFeedback={onFeedback}
+        onOpenGuide={onOpenGuide}
+      />}
+      {!activeLighterWeek && <VariationPanel progress={progress} onSetVariation={onSetVariation} />}
       </div>
   );
 }

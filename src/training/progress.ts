@@ -16,7 +16,7 @@ import { lighterPrescription, nextEasierOffer, nextHarderOffers, nextMilestone }
 import { createProgress } from "./initialProgress";
 import { applyRetestTransition } from "./retests";
 import { isComparableToCurrentPlan, isComparableWorkout, normalizeWorkoutResults, recordComparableDose } from "./results";
-import { variationAvailability } from "./variations";
+import { timedSessionPlan, variationAvailability } from "./variations";
 
 export { createProgress };
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -51,11 +51,11 @@ export type TrainingAction =
       difficultMovement?: Movement;
       displayed?: DisplayedWorkout;
     }
-  | { type: "ACCEPT_OFFER"; offerId: string; now: number; movement?: Movement; setup?: string }
+  | { type: "ACCEPT_OFFER"; offerId: string; now: number; movement?: Movement; choiceKind?: "sets" | "assistance"; choiceId?: string; setup?: string }
   | { type: "DECLINE_OFFER"; offerId: string }
   | { type: "DISMISS_ASSISTANCE" }
   | { type: "DEFER_RETEST"; now: number }
-  | { type: "RETEST"; max: number; now: number; workoutId: string; historyId: string; expectedMax?: number; expectedTestedAt?: number; legacyChoice?: "continue" | "adopt" };
+  | { type: "RETEST"; max: number; now: number; workoutId: string; historyId: string; expectedMax?: number; expectedTestedAt?: number };
 
 function removeDayOffer(offers: Offer[], day: TrainingDay): Offer[] {
   return offers.filter((offer) => offer.kind === "lighter-week" || offer.day !== day);
@@ -91,7 +91,7 @@ function workoutSnapshot(progress: Progress, day: TrainingDay, now: number) {
   return {
     displayedPrescription: currentLoggedPrescription(progress, day, wasLighterWeek) ?? undefined,
     wasLighterWeek,
-    displayedVariation: progress.variation?.day === day ? progress.variation : null,
+    displayedVariation: !wasLighterWeek && progress.variation?.day === day ? progress.variation : null,
     assistanceMethod: progress.assistance,
     assistanceSetup: progress.assistanceSetups[progress.assistance],
     rowSetup: progress.rowSetup,
@@ -144,6 +144,16 @@ function makeHistoryEntry(
   return entry;
 }
 
+function hasTwoSmoothDescentCheckIns(progress: Progress, day: TrainingDay): boolean {
+  const lastRetestIndex = progress.history.findIndex((entry) => entry.kind === "retest");
+  const sinceRetest = lastRetestIndex < 0 ? progress.history : progress.history.slice(0, lastRetestIndex);
+  const recent = sinceRetest.filter((entry) => entry.kind === "workout" && entry.day === day
+    && isComparableWorkout(entry, progress) && isComparableToCurrentPlan(entry, progress)
+    && entry.results?.some((result) => result.negativeControl?.length === 2 && result.negativeControl.every(Boolean)))
+    .slice(0, 2);
+  return recent.length === 2;
+}
+
 function offerFromHarder(progress: Progress, day: TrainingDay, now: number, id: string): Offer | null {
   const source = progress.prescriptions[day];
   if (!source) return null;
@@ -151,9 +161,10 @@ function offerFromHarder(progress: Progress, day: TrainingDay, now: number, id: 
   if (candidates.length === 0) return null;
   const preferredMovement = progress.testedMax <= 2 ? "assisted"
     : progress.testedMax <= 4 ? "strict" : candidates[0]!.movement;
-  const choices: OfferChoice[] = candidates.map((next) => next.kind === "sets"
+  const choices: OfferChoice[] = candidates.map((next, index) => next.kind === "sets"
     ? {
         kind: "sets",
+        choiceId: `sets:${next.movement}:${index}`,
         movement: next.movement,
         source,
         prescription: next.prescription,
@@ -165,6 +176,7 @@ function offerFromHarder(progress: Progress, day: TrainingDay, now: number, id: 
       }
     : {
         kind: "assistance",
+        choiceId: `assistance:progression:${index}`,
         movement: "assisted",
         source,
         method: progress.assistance,
@@ -175,6 +187,23 @@ function offerFromHarder(progress: Progress, day: TrainingDay, now: number, id: 
         reason: "progression",
         assistanceLevel: next.assistanceLevel,
       });
+  const assisted = source.exercises.find((exercise) => exercise.movement === "assisted");
+  if (progress.testedMax <= 4 && assisted && hasTwoSmoothDescentCheckIns(progress, day)
+    && !choices.some((choice) => choice.kind === "assistance" && choice.movement === "assisted")) {
+    choices.push({
+      kind: "assistance",
+      choiceId: "assistance:descent",
+      movement: "assisted",
+      source,
+      method: progress.assistance,
+      sourceMethod: progress.assistance,
+      direction: "less",
+      targets: [...assisted.targets],
+      sourceSetup: progress.assistanceSetups[progress.assistance],
+      reason: "progression",
+      assistanceLevel: progress.assistanceLevel + 1,
+    });
+  }
   if (choices.length > 1) {
     const selected = choices.find((choice) => choice.movement === preferredMovement) ?? choices[0]!;
     return {
@@ -236,6 +265,27 @@ function offerFromEasier(progress: Progress, day: TrainingDay, now: number, id: 
     sourceSetup: progress.assistanceSetups[progress.assistance],
     targets: next.targets,
     assistanceLevel: next.assistanceLevel,
+    reason: "difficult",
+    createdAt: now,
+  };
+}
+
+function offerForMoreAssistance(progress: Progress, day: TrainingDay, now: number, id: string): Offer | null {
+  const source = progress.prescriptions[day];
+  const assisted = source?.exercises.find((exercise) => exercise.movement === "assisted");
+  if (!source || !assisted) return null;
+  return {
+    id,
+    kind: "assistance",
+    day,
+    movement: "assisted",
+    method: progress.assistance,
+    sourceMethod: progress.assistance,
+    direction: "more",
+    source,
+    sourceSetup: progress.assistanceSetups[progress.assistance],
+    targets: [...assisted.targets],
+    assistanceLevel: Math.max(0, progress.assistanceLevel - 1),
     reason: "difficult",
     createdAt: now,
   };
@@ -357,11 +407,15 @@ function canonicalJson(value: unknown): string {
 
 function offerMatchesCurrent(progress: Progress, offer: Offer): boolean {
   if (offer.kind === "lighter-week") return true;
-  let expected: Offer | null = null;
-  if (offer.kind === "movement-choice") expected = offerFromHarder(progress, offer.day, offer.createdAt, offer.id);
-  else if (offer.reason === "progression") expected = offerFromHarder(progress, offer.day, offer.createdAt, offer.id);
-  else if (offer.reason === "difficult") expected = offerFromEasier(progress, offer.day, offer.createdAt, offer.id, offer.movement);
-  else expected = offerFromRestoration(progress, offer.day, offer.createdAt, offer.id);
+  if (offer.kind === "movement-choice") {
+    const expected = offerFromHarder(progress, offer.day, offer.createdAt, offer.id);
+    return expected !== null && canonicalJson(expected) === canonicalJson(offer);
+  }
+  const expected = offer.reason === "progression"
+    ? offerFromHarder(progress, offer.day, offer.createdAt, offer.id)
+    : offer.reason === "difficult"
+      ? offerFromEasier(progress, offer.day, offer.createdAt, offer.id, offer.movement)
+      : offerFromRestoration(progress, offer.day, offer.createdAt, offer.id);
   return expected !== null && canonicalJson(expected) === canonicalJson(offer);
 }
 
@@ -501,7 +555,11 @@ function acceptOffer(progress: Progress, action: Extract<TrainingAction, { type:
   }
   if (offer.kind === "movement-choice") {
     const selectedMovement = action.movement ?? offer.selectedMovement;
-    const choice = offer.choices.find((candidate) => candidate.movement === selectedMovement);
+    const matchingChoices = offer.choices.filter((candidate) => candidate.movement === selectedMovement
+      && (action.choiceKind === undefined || candidate.kind === action.choiceKind));
+    const choice = action.choiceId
+      ? matchingChoices.find((candidate) => candidate.choiceId === action.choiceId)
+      : matchingChoices.length === 1 ? matchingChoices[0] : undefined;
     if (!choice) return progress;
     if (choice.kind === "sets") {
       return applySetChoice(progress, offer.id, offer.day, choice.movement, choice.source, choice.prescription,
@@ -545,6 +603,17 @@ function applyCheckIn(progress: Progress, action: Extract<TrainingAction, { type
     lastComparableDoses: latestDoses,
   };
   if (inLighterWeek) return base;
+
+  const uncontrolledDescent = action.results?.some((result) => result.negativeControl?.some((controlled) => !controlled)) ?? false;
+  if (uncontrolledDescent && action.feedback !== "too-hard" && working.testedMax <= 4) {
+    const saferSetup = offerForMoreAssistance(base, action.day, action.now, action.offerId);
+    return {
+      ...base,
+      comfortableStreaks: { ...base.comfortableStreaks, [action.day]: 0 },
+      ceilingStreaks: { ...base.ceilingStreaks, [action.day]: 0 },
+      offers: saferSetup ? replaceOfferForDay(base.offers, saferSetup) : base.offers,
+    };
+  }
 
   const activeVariation = working.variation?.day === action.day;
   const comparable = isComparableWorkout(entry, working) && isComparableToCurrentPlan(entry, working);
@@ -605,8 +674,14 @@ function applyCheckIn(progress: Progress, action: Extract<TrainingAction, { type
 function applyVariation(progress: Progress, variation: Variation | null): Progress {
   if (variation && variationAvailability(progress, variation) !== null) return progress;
   if (progress.variation?.kind === variation?.kind && progress.variation?.day === variation?.day) return progress;
-  const day = variation?.day ?? progress.variation?.day;
-  const offers = day ? removeDayOffer(progress.offers, day) : progress.offers;
+  const affected = new Set<TrainingDay>([variation?.day, progress.variation?.day].filter((day): day is TrainingDay => day !== undefined));
+  const offers = progress.offers.filter((offer) => offer.kind === "lighter-week" || !affected.has(offer.day));
+  const comfortableStreaks = { ...progress.comfortableStreaks };
+  const ceilingStreaks = { ...progress.ceilingStreaks };
+  for (const day of affected) {
+    comfortableStreaks[day] = 0;
+    ceilingStreaks[day] = 0;
+  }
   return {
     ...progress,
     variation,
@@ -614,10 +689,8 @@ function applyVariation(progress: Progress, variation: Variation | null): Progre
       ? { ...progress.activeWorkout, displayedVariation: variation?.day === progress.activeWorkout.day ? variation : null }
       : null,
     offers,
-    ...(day ? {
-      comfortableStreaks: { ...progress.comfortableStreaks, [day]: 0 },
-      ceilingStreaks: { ...progress.ceilingStreaks, [day]: 0 },
-    } : {}),
+    comfortableStreaks,
+    ceilingStreaks,
   };
 }
 
@@ -713,7 +786,7 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
         || (action.expectedTestedAt !== undefined && action.expectedTestedAt !== progress.testedAt)
         || progress.history.some((entry) => entry.id === action.historyId
           || (entry.kind === "workout" && entry.workoutId === action.workoutId))) return progress;
-      return applyRetestTransition(progress, action.max, action.now, action.workoutId, action.historyId, action.legacyChoice).progress;
+      return applyRetestTransition(progress, action.max, action.now, action.workoutId, action.historyId).progress;
     }
   }
 }
@@ -721,6 +794,14 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
 export function currentPrescription(progress: Progress, now: number): Prescription | null {
   const prescription = prescriptionFor(progress, progress.activeDay);
   if (!prescription) return null;
-  if (progress.lighterWeekEndsAt === null || now >= progress.lighterWeekEndsAt) return prescription;
-  return lighterPrescription(prescription);
+  const activeLighterWeek = progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt;
+  const base = activeLighterWeek ? lighterPrescription(prescription) : prescription;
+  const variation = !activeLighterWeek && progress.variation?.day === progress.activeDay ? progress.variation : null;
+  if (variation?.kind === "timed") {
+    return {
+      day: progress.activeDay,
+      exercises: [{ movement: "strict", targets: timedSessionPlan(progress.testedMax, base).targets }],
+    };
+  }
+  return base;
 }

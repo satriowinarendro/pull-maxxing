@@ -43,6 +43,7 @@ export function isComparableWorkout(entry: WorkoutEntry, progress: Progress): bo
     }
     if (exercise.movement === "rows" && result.rowSetup && result.rowSetup !== (entry.rowSetup ?? progress.rowSetup)) return false;
     if (result.weighted || result.timedReps) return false;
+    if (result.negativeControl?.some((controlled) => !controlled)) return false;
   }
   return true;
 }
@@ -76,6 +77,7 @@ export function isFullConfirmedWorkout(entry: WorkoutEntry): boolean {
       || result.actualSets.some((set, index) => set.skipped || set.reps !== exercise.sets[index] || (set.assistedReps ?? 0) > 0))) return false;
     if (result.weighted && !result.weighted.completed) return false;
     if (result.skippedIntervals?.some((count) => count > 0)) return false;
+    if (result.negativeControl?.some((controlled) => !controlled)) return false;
   }
   return true;
 }

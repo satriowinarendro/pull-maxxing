@@ -1,16 +1,18 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { HistoryEntry, Progress } from "../training/model";
 import { isRetestDue } from "../training/model";
-import { previewRetest, previewRetestChoice, retestPlanLabel, type RetestPreview } from "../training/retests";
-import { feedbackLabel, movementLabel } from "../training/labels";
-import { FINAL_MILESTONE, formatTargets, nextMilestone, parseMaxInput } from "../training/program";
+import { previewRetest, retestPlanLabel, type RetestPreview } from "../training/retests";
+import { feedbackLabel } from "../training/labels";
+import { FINAL_MILESTONE, nextMilestone, parseMaxInput } from "../training/program";
 import { RetestPreparation } from "./RetestPreparation";
+import { WorkoutExerciseSummary } from "./WorkoutExerciseSummary";
+import { workoutExerciseSummaries } from "../training/workoutSummary";
 
 interface ProgressScreenProps {
   progress: Progress;
   revision: number;
   now: number;
-  onRetest: (max: number, expected: { testedMax: number; testedAt: number }, legacyChoice?: "continue" | "adopt") => Promise<void>;
+  onRetest: (max: number, expected: { testedMax: number; testedAt: number }) => Promise<void>;
   onDefer: () => void;
 }
 
@@ -41,23 +43,16 @@ function HistoryCard({ entry }: { entry: HistoryEntry }) {
   const day = entry.day === "solo" ? "Workout" : `Day ${entry.day}`;
   const target = entry.target.kind === "milestone"
     ? `Working toward ${entry.target.reps} clean pull-ups`
-    : entry.target.kind === "maintenance"
-      ? "Maintaining 30+ clean pull-ups"
-      : "Target not recorded";
+    : "Maintaining 30+ clean pull-ups";
   return (
     <li className="history-row">
       <div className="history-row-heading">
         <h3>{dateLabel(entry.completedAt, true)} <span aria-hidden="true">·</span> {day}</h3>
         <span className={`feedback-tag feedback-${entry.feedback}`}>{feedbackLabel[entry.feedback]}</span>
       </div>
-      {entry.exercises.map((exercise) => {
-        return (
-          <p className="history-work" key={`${entry.id}-${exercise.movement}`}>
-            <span>{movementLabel[exercise.movement]}</span>
-            <strong>{formatTargets(exercise.sets)}</strong>
-          </p>
-        );
-      })}
+      {workoutExerciseSummaries(entry).map((exercise) => <WorkoutExerciseSummary exercise={exercise} key={`${entry.id}-${exercise.movement}`} />)}
+      {entry.variation && <p className="history-note">Variation: {entry.variation.kind === "assisted-finish" ? "Assisted finish" : entry.variation.kind === "weighted" ? `Light weighted practice · ${entry.variation.load} ${entry.variation.unit}` : "Timed short sets"}</p>}
+      {!entry.completionConfirmed && <p className="history-note">Completion was not confirmed from the optional actual result.</p>}
       <p className="history-target">{target}</p>
       {entry.wasLighterWeek && <p className="history-note">Lighter week sets</p>}
     </li>
@@ -96,10 +91,6 @@ function RetestForm({ progress, revision, now, onRetest, onDefer }: ProgressScre
 
   const confirmRetest = async () => {
     if (!preview || pendingRef.current) return;
-    if (preview.legacyChoiceRequired && preview.legacyChoice === null) {
-      setError("Choose whether to keep the current dose or adopt the new entry.");
-      return;
-    }
     if (preview.newMax !== parseMaxInput(raw)
       || preview.baseRevision !== revision
       || preview.baseTestedMax !== progress.testedMax
@@ -117,7 +108,7 @@ function RetestForm({ progress, revision, now, onRetest, onDefer }: ProgressScre
     pendingRef.current = true;
     setPending(true);
     try {
-      await onRetest(preview.newMax, { testedMax: preview.baseTestedMax, testedAt: preview.baseTestedAt }, preview.legacyChoice ?? undefined);
+      await onRetest(preview.newMax, { testedMax: preview.baseTestedMax, testedAt: preview.baseTestedAt });
       setPreview(null);
     } finally {
       pendingRef.current = false;
@@ -164,26 +155,13 @@ function RetestForm({ progress, revision, now, onRetest, onDefer }: ProgressScre
         <section className="retest-preview" aria-live="polite" aria-labelledby="retest-preview-title">
           <h3 id="retest-preview-title">Review the new plan</h3>
           <p>{preview.summary}</p>
-          {preview.legacyChoiceRequired && (
-            <fieldset className="legacy-plan-choice">
-              <legend>Your saved workout uses the earlier sequence. Choose how to continue.</legend>
-              <label>
-                <input type="radio" name="legacy-plan-choice" checked={preview.legacyChoice === "continue"} onChange={() => setPreview(previewRetestChoice(progress, preview.newMax, now, revision, "continue"))} />
-                Continue current dose · {retestPlanLabel(preview.legacyCurrentPrescription)}
-              </label>
-              <label>
-                <input type="radio" name="legacy-plan-choice" checked={preview.legacyChoice === "adopt"} onChange={() => setPreview(previewRetestChoice(progress, preview.newMax, now, revision, "adopt"))} />
-                Adopt new entry · {retestPlanLabel(preview.legacyAdoptPrescription)}
-              </label>
-            </fieldset>
-          )}
           <p><strong>{preview.activeDay === "solo" ? "Solo" : `Day ${preview.activeDay}`} workout:</strong> {retestPlanLabel(preview.displayedPrescription)}</p>
           {preview.wasLighterWeek && preview.lighterWeekEndsAt !== null && (
             <p>The lighter week continues through {dateLabel(preview.lighterWeekEndsAt)}. This is the easier prescription shown during that week.</p>
           )}
           {preview.newMax >= 30 && <div><p><strong>Maintenance Day A:</strong> {retestPlanLabel(preview.prescriptions.A)}</p><p><strong>Maintenance Day B:</strong> {retestPlanLabel(preview.prescriptions.B)}</p></div>}
           <div className="button-row">
-            <button className="button button-primary" type="button" disabled={pending || (preview.legacyChoiceRequired && preview.legacyChoice === null)} onClick={() => void confirmRetest()}>{pending ? "Saving…" : "Confirm retest"}</button>
+            <button className="button button-primary" type="button" disabled={pending} onClick={() => void confirmRetest()}>{pending ? "Saving…" : "Confirm retest"}</button>
             <button className="button" type="button" disabled={pending} onClick={() => setPreview(null)}>Cancel</button>
           </div>
         </section>

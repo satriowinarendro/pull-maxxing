@@ -6,6 +6,12 @@ async function enterMax(page: import("@playwright/test").Page, max: number) {
   await page.getByRole("button", { name: "Build my workout" }).click();
 }
 
+async function previewAndConfirmRetest(page: import("@playwright/test").Page) {
+  await page.getByRole("button", { name: "Preview retest plan" }).click();
+  await expect(page.getByRole("heading", { name: "Review the new plan" })).toBeVisible();
+  await page.getByRole("button", { name: "Confirm retest" }).click();
+}
+
 async function expectFiguresLoaded(page: import("@playwright/test").Page, images: import("@playwright/test").Locator) {
   for (const image of await images.all()) {
     await image.scrollIntoViewIfNeeded();
@@ -20,7 +26,8 @@ test("max 7 shows the milestone, text reminders, direct form guide, and saved ch
   await page.clock.install({ time: new Date("2026-11-30T12:00:00.000Z") });
   await enterMax(page, 7);
   await expect(page.getByRole("heading", { name: "10 clean pull-ups" })).toBeVisible();
-  await expect(page.getByText("4 sets of 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("6 sets of 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Today · 6 sets of 2 · 12 total reps", { exact: true })).toBeVisible();
   await expect(page.getByText(/Rest 2–3 minutes between sets/)).toBeVisible();
   await expect(page.getByText("Take a moment to warm up before your first set. It helps prepare your body for exercise and may reduce your risk of injury.")).toBeVisible();
 
@@ -55,7 +62,7 @@ test("max 7 shows the milestone, text reminders, direct form guide, and saved ch
   await page.getByRole("link", { name: "Progress" }).click();
   await expect(page.getByText("1 entry", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workout history" })).toBeVisible();
-  await expect(page.getByText("4 sets of 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("6 sets of 2", { exact: true })).toBeVisible();
 });
 
 test("max 0 opens matching help for each support and the row", async ({ page }) => {
@@ -161,7 +168,7 @@ test("retest preparation stays available before and when due, then saves after d
   await expect(page.getByRole("heading", { name: "Record a retest" })).toBeVisible();
   await expect(maxInput).toHaveValue("9");
   await maxInput.fill("8");
-  await page.getByRole("button", { name: "Record a retest" }).click();
+  await previewAndConfirmRetest(page);
   await expect(page.locator(".max-display")).toHaveText("8");
   await page.reload();
   await page.clock.runFor(1);
@@ -195,7 +202,7 @@ test("25 opens the path to 30 with a longer day and optional short-set progressi
 
   await page.getByRole("link", { name: "Progress" }).click();
   await page.getByLabel("New clean pull-up max").fill("31");
-  await page.getByRole("button", { name: "Record a retest" }).click();
+  await previewAndConfirmRetest(page);
   await expect(page.getByText("30-rep milestone reached", { exact: true })).toBeVisible();
   await expect(page.getByText("3 entries", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Training" }).click();
@@ -211,12 +218,12 @@ test("two comfortable sessions create a persisted optional progression", async (
   await page.getByRole("button", { name: "Open workout" }).click();
   await page.getByRole("button", { name: "Comfortable" }).click();
   await expect(page.getByRole("heading", { name: "Try one more rep?" })).toBeVisible();
-  await expect(page.locator(".offer-targets")).toContainText("4 / 3 / 3 / 3");
+  await expect(page.locator(".offer-targets")).toContainText("3 / 2 / 2 / 2 / 2 / 2");
   await page.getByRole("button", { name: "Try it" }).click();
   await page.getByRole("button", { name: "Open workout" }).click();
-  await expect(page.getByText("4 / 3 / 3 / 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 / 2 / 2 / 2 / 2 / 2", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText("4 / 3 / 3 / 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 / 2 / 2 / 2 / 2 / 2", { exact: true })).toBeVisible();
   await expect(page.locator(".tested-max-label")).toContainText("Tested max");
   await expect(page.getByText("7", { exact: true }).first()).toBeVisible();
 });
@@ -239,7 +246,7 @@ test("a changed retest preserves history and opens the new first workout", async
   await page.getByRole("link", { name: "Progress" }).click();
   await expect(page.getByText("1 entry", { exact: false })).toBeVisible();
   await page.getByLabel("New clean pull-up max").fill("10");
-  await page.getByRole("button", { name: "Record a retest" }).click();
+  await previewAndConfirmRetest(page);
   await expect(page.locator(".max-display")).toHaveText("10");
   await expect(page.getByText("2 entries", { exact: false })).toBeVisible();
   await expect(page.getByText("Working toward 10 clean pull-ups")).toBeVisible();
@@ -256,7 +263,7 @@ test("baseline and training fit at 320 CSS pixels with enlarged text", async ({ 
   await page.getByRole("button", { name: "Build my workout" }).click();
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await expect(page.getByText("4 sets of 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("6 sets of 2", { exact: true })).toBeVisible();
 });
 
 test("unreadable saved progress needs an explicit clear confirmation", async ({ page }) => {
@@ -267,6 +274,52 @@ test("unreadable saved progress needs an explicit clear confirmation", async ({ 
   await expect(page.getByRole("heading", { name: "Clear unreadable saved data?" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm and clear saved data" }).click();
   await expect(page.getByRole("heading", { name: "Set your baseline" })).toBeVisible();
+});
+
+test("valid saved progress is cleared only after a clear warning", async ({ page }) => {
+  await enterMax(page, 7);
+  await page.getByRole("button", { name: "Comfortable" }).click();
+  await page.getByRole("link", { name: "Progress" }).click();
+  await page.getByRole("button", { name: "Manage progress backups" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Clear all saved progress" }).click();
+  await expect(sheet.getByRole("heading", { name: "Clear all saved progress?" })).toBeVisible();
+  await expect(sheet.getByText(/It cannot be undone/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Keep progress" }).click();
+  await expect(sheet.getByRole("button", { name: "Clear all saved progress" })).toBeVisible();
+
+  await sheet.getByRole("button", { name: "Clear all saved progress" }).click();
+  await sheet.getByRole("button", { name: "Confirm and clear progress" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Saved progress cleared" })).toBeVisible();
+  await expect(page.evaluate(() => localStorage.getItem("pull-maxxing:progress"))).resolves.toBeNull();
+  await expect(page.getByRole("heading", { name: "Your progress starts with a baseline" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Training" }).click();
+  await expect(page.getByRole("heading", { name: "Set your baseline" })).toBeVisible();
+  await page.getByLabel("How many clean pull-ups can you do in one set?").fill("1");
+  await page.getByRole("button", { name: "Build my workout" }).click();
+  await expect(page.getByRole("heading", { name: "Today’s workout" })).toBeVisible();
+});
+
+test("clearing progress refuses a save changed after confirmation opened", async ({ page }) => {
+  await enterMax(page, 7);
+  await page.getByRole("link", { name: "Progress" }).click();
+  await page.getByRole("button", { name: "Manage progress backups" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Clear all saved progress" }).click();
+  await page.evaluate(() => {
+    const raw = localStorage.getItem("pull-maxxing:progress");
+    if (!raw) return;
+    const snapshot = JSON.parse(raw);
+    snapshot.revision += 1;
+    snapshot.progress.testedMax = 9;
+    localStorage.setItem("pull-maxxing:progress", JSON.stringify(snapshot));
+  });
+  await sheet.getByRole("button", { name: "Confirm and clear progress" }).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("alert")).toContainText("changed in another tab");
+  await expect(page.evaluate(() => JSON.parse(localStorage.getItem("pull-maxxing:progress")!).progress.testedMax)).resolves.toBe(9);
 });
 
 test("beginner technique practice links to illustrated scapular and negative guides", async ({ page }) => {
@@ -332,7 +385,7 @@ test("history filters survive retests and backups can replace saved progress", a
   await page.getByRole("button", { name: "Max retests" }).click();
   await expect(page.getByText("No max retests recorded yet.")).toBeVisible();
   await page.getByLabel("New clean pull-up max").fill("10");
-  await page.getByRole("button", { name: "Record a retest" }).click();
+  await previewAndConfirmRetest(page);
   await expect(page.getByRole("button", { name: /Max retests/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Milestone crossed: 10 clean pull-ups")).toBeVisible();
   await expect(page.getByText("1 entry", { exact: true })).toBeVisible();
@@ -360,7 +413,7 @@ test("history filters survive retests and backups can replace saved progress", a
   await expect(before.getByText("Too hard", { exact: true })).toBeVisible();
   await expect(after.getByText("7", { exact: true })).toBeVisible();
   await expect(after.getByText("Strict pull-ups", { exact: true })).toBeVisible();
-  await expect(after.getByText("4 sets of 3", { exact: true })).toBeVisible();
+  await expect(after.getByText("6 sets of 2", { exact: true })).toBeVisible();
   await expect(after.getByText("About right", { exact: true })).toBeVisible();
   await sheet.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".max-display")).toHaveText("10");

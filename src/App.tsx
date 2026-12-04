@@ -4,7 +4,7 @@ import { FormGuideScreen } from "./components/FormGuideScreen";
 import { Navigation, type AppTab } from "./components/Navigation";
 import { ProgressScreen } from "./components/ProgressScreen";
 import { WorkoutScreen } from "./components/WorkoutScreen";
-import type { Feedback, GuideMovement, TrainingDay } from "./training/model";
+import type { Feedback, GuideMovement, LoggedExerciseResult, Movement, TrainingDay } from "./training/model";
 import type { DisplayedWorkout } from "./training/progress";
 import { ProgressBackup } from "./components/ProgressBackup";
 import { useProgress } from "./useProgress";
@@ -120,7 +120,7 @@ export function App() {
     goTo("guide");
   };
 
-  const onFeedback = (feedback: Feedback, workoutId: string, day: TrainingDay, displayed: DisplayedWorkout) => {
+  const onFeedback = (feedback: Feedback, workoutId: string, day: TrainingDay, displayed: DisplayedWorkout, results?: LoggedExerciseResult[], difficultMovement?: Movement) => {
     void controller.dispatch({
       type: "CHECK_IN",
       feedback,
@@ -130,6 +130,8 @@ export function App() {
       historyId: makeId(),
       offerId: makeId(),
       displayed,
+      results,
+      difficultMovement,
     });
   };
 
@@ -173,9 +175,10 @@ export function App() {
                 onOpenWorkout={() => void controller.dispatch({ type: "OPEN_WORKOUT", id: makeId(), now: Date.now() })}
                 onOpenGuide={goToGuide}
                 onOpenProgress={() => goTo("progress")}
-                onAcceptOffer={(offerId, movement, setup) => void controller.dispatch({ type: "ACCEPT_OFFER", offerId, now: Date.now(), movement, setup })}
+                onAcceptOffer={(offerId, movement, setup, choiceKind, choiceId) => void controller.dispatch({ type: "ACCEPT_OFFER", offerId, now: Date.now(), movement, choiceKind, choiceId, setup })}
                 onDeclineOffer={(offerId) => void controller.dispatch({ type: "DECLINE_OFFER", offerId })}
                 onDismissAssistance={() => void controller.dispatch({ type: "DISMISS_ASSISTANCE" })}
+                onSetVariation={(variation) => void controller.dispatch({ type: "SET_VARIATION", variation })}
               />
             </div>
             <div hidden={tab !== "progress"}>
@@ -183,7 +186,7 @@ export function App() {
                 progress={progress}
                 revision={controller.snapshot?.revision ?? 0}
                 now={now}
-                onRetest={(max, expected, legacyChoice) => controller.dispatch({ type: "RETEST", max, now: Date.now(), workoutId: makeId(), historyId: makeId(), expectedMax: expected.testedMax, expectedTestedAt: expected.testedAt, legacyChoice })}
+                onRetest={(max, expected) => controller.dispatch({ type: "RETEST", max, now: Date.now(), workoutId: makeId(), historyId: makeId(), expectedMax: expected.testedMax, expectedTestedAt: expected.testedAt })}
                 onDefer={() => void controller.dispatch({ type: "DEFER_RETEST", now: Date.now() })}
               />
             </div>
@@ -203,6 +206,7 @@ export function App() {
           currentRaw={controller.raw}
           sessionOnly={controller.health === "session-only"}
           onRestore={controller.restore}
+          onClearProgress={controller.clearProgress}
         />
       </main>
 
