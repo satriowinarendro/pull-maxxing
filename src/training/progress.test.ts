@@ -24,7 +24,7 @@ function comfortableTwice(progress: Progress, day: TrainingDay, label: string, n
   let state = progress;
   if (!state.activeWorkout) state = open(state, `${label}-one`, now);
   state = complete(state, "comfortable", `${label}-one`, now);
-  if (state.activeDay !== day) state = applyTrainingAction(state, { type: "SWITCH_DAY", day });
+  if (state.activeDay !== day) state = applyTrainingAction(state, { type: "SWITCH_DAY", day, now });
   state = open(state, `${label}-two`, now + 1);
   state = complete(state, "comfortable", `${label}-two`, now + 1);
   return state;
@@ -92,8 +92,8 @@ describe("saved workout progression", () => {
 
   it("switches an unlogged alternating workout without changing its ID", () => {
     const progress = createProgress(10, 0, "workout-A");
-    const switched = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "B" });
-    expect(switched.activeWorkout).toEqual({ id: "workout-A", day: "B", openedAt: 0 });
+    const switched = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "B", now: 1 });
+    expect(switched.activeWorkout).toMatchObject({ id: "workout-A", day: "B", openedAt: 0, displayedPrescription: { day: "B" } });
     expect(switched.history).toHaveLength(0);
   });
 
@@ -104,7 +104,7 @@ describe("saved workout progression", () => {
     progress = open(progress, "day-b", 2);
     progress = complete(progress, "comfortable", "b1", 3);
     progress = open(progress, "day-b2", 4);
-    progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "B" });
+    progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "B", now: 1 });
     progress = complete(progress, "comfortable", "b2", 5);
     expect(progress.offers).toHaveLength(1);
     expect(progress.offers[0]).toMatchObject({ kind: "sets", day: "B", prescription: { exercises: [{ targets: [3, 3, 3, 3, 3, 1] }] } });
@@ -141,7 +141,7 @@ describe("saved workout progression", () => {
     expect(lighterEntry?.wasLighterWeek).toBe(true);
     expect(lighterEntry?.exercises[0]?.sets).toEqual([7, 5]);
 
-    progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "A" });
+    progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "A", now: 1 });
     const atExpiry = progress.lighterWeekEndsAt!;
     expect(currentPrescription(progress, atExpiry)?.exercises[0]?.targets).toEqual([7, 5, 5]);
     progress = open(progress, "ordinary-day", atExpiry);
@@ -170,11 +170,12 @@ describe("saved workout progression", () => {
     progress = open(progress, "two", 2);
     progress = complete(progress, "comfortable", "b", 3);
     const offer = progress.offers[0];
-    expect(offer?.kind).toBe("assistance");
-    if (offer?.kind !== "assistance") throw new Error("Expected assistance guidance");
-    expect(offer.direction).toBe("less");
-    progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: offer.id, now: 4 });
-    expect(progress.acceptedAssistance).toEqual({ method: "foot", direction: "less", targets: [5, 5], acceptedAt: 4 });
+    expect(offer?.kind).toBe("movement-choice");
+    if (offer?.kind !== "movement-choice") throw new Error("Expected movement choices");
+    const assisted = offer.choices.find((choice) => choice.movement === "assisted");
+    expect(assisted?.kind).toBe("assistance");
+    progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: offer.id, now: 4, movement: "assisted", setup: "Foot support one rung lower" });
+    expect(progress.acceptedAssistance).toEqual({ method: "foot", direction: "less", targets: [5, 5], sourceSetup: "Same stable foot support", nextSetup: "Foot support one rung lower", acceptedAt: 4 });
     expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([5, 5]);
     progress = applyTrainingAction(progress, { type: "DISMISS_ASSISTANCE" });
     expect(progress.acceptedAssistance).toBeNull();

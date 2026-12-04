@@ -1,14 +1,16 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { HistoryEntry, Progress } from "../training/model";
 import { isRetestDue } from "../training/model";
+import { previewRetest, previewRetestChoice, retestPlanLabel, type RetestPreview } from "../training/retests";
 import { feedbackLabel, movementLabel } from "../training/labels";
 import { FINAL_MILESTONE, formatTargets, nextMilestone, parseMaxInput } from "../training/program";
 import { RetestPreparation } from "./RetestPreparation";
 
 interface ProgressScreenProps {
   progress: Progress;
+  revision: number;
   now: number;
-  onRetest: (max: number) => Promise<void>;
+  onRetest: (max: number, expected: { testedMax: number; testedAt: number }, legacyChoice?: "continue" | "adopt") => Promise<void>;
   onDefer: () => void;
 }
 
@@ -62,10 +64,11 @@ function HistoryCard({ entry }: { entry: HistoryEntry }) {
   );
 }
 
-function RetestForm({ progress, now, onRetest, onDefer }: ProgressScreenProps) {
+function RetestForm({ progress, revision, now, onRetest, onDefer }: ProgressScreenProps) {
   const [raw, setRaw] = useState(String(progress.testedMax));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [preview, setPreview] = useState<RetestPreview | null>(null);
   const pendingRef = useRef(false);
   const due = isRetestDue(progress, now);
   const dueAt = progress.retestDeferredUntil !== null && now < progress.retestDeferredUntil
@@ -84,7 +87,38 @@ function RetestForm({ progress, now, onRetest, onDefer }: ProgressScreenProps) {
     pendingRef.current = true;
     setPending(true);
     try {
-      await onRetest(max);
+      setPreview(previewRetest(progress, max, now, revision));
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+  };
+
+  const confirmRetest = async () => {
+    if (!preview || pendingRef.current) return;
+    if (preview.legacyChoiceRequired && preview.legacyChoice === null) {
+      setError("Choose whether to keep the current dose or adopt the new entry.");
+      return;
+    }
+    if (preview.newMax !== parseMaxInput(raw)
+      || preview.baseRevision !== revision
+      || preview.baseTestedMax !== progress.testedMax
+      || preview.baseTestedAt !== progress.testedAt) {
+      setPreview(null);
+      setError("Progress changed after this preview. Preview the retest again.");
+      return;
+    }
+    const currentLighter = progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt;
+    if (currentLighter !== preview.wasLighterWeek) {
+      setPreview(previewRetest(progress, preview.newMax, now, revision));
+      setError("The lighter week ended. Review the updated workout before confirming.");
+      return;
+    }
+    pendingRef.current = true;
+    setPending(true);
+    try {
+      await onRetest(preview.newMax, { testedMax: preview.baseTestedMax, testedAt: preview.baseTestedAt }, preview.legacyChoice ?? undefined);
+      setPreview(null);
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -113,20 +147,53 @@ function RetestForm({ progress, now, onRetest, onDefer }: ProgressScreenProps) {
             autoComplete="off"
             value={raw}
             disabled={pending}
-            onChange={(event) => { setRaw(event.currentTarget.value); setError(null); }}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setRaw(value);
+              setError(null);
+              if (preview && parseMaxInput(value) !== preview.newMax) setPreview(null);
+            }}
             aria-invalid={error ? "true" : undefined}
             aria-describedby={error ? "retest-error" : undefined}
           />
-          <button className="button button-primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Record a retest"}</button>
+          <button className="button button-primary" type="submit" disabled={pending}>{pending ? "Working…" : "Preview retest plan"}</button>
         </div>
         {error && <p id="retest-error" className="field-error" role="alert">{error}</p>}
       </form>
+      {preview && (
+        <section className="retest-preview" aria-live="polite" aria-labelledby="retest-preview-title">
+          <h3 id="retest-preview-title">Review the new plan</h3>
+          <p>{preview.summary}</p>
+          {preview.legacyChoiceRequired && (
+            <fieldset className="legacy-plan-choice">
+              <legend>Your saved workout uses the earlier sequence. Choose how to continue.</legend>
+              <label>
+                <input type="radio" name="legacy-plan-choice" checked={preview.legacyChoice === "continue"} onChange={() => setPreview(previewRetestChoice(progress, preview.newMax, now, revision, "continue"))} />
+                Continue current dose · {retestPlanLabel(preview.legacyCurrentPrescription)}
+              </label>
+              <label>
+                <input type="radio" name="legacy-plan-choice" checked={preview.legacyChoice === "adopt"} onChange={() => setPreview(previewRetestChoice(progress, preview.newMax, now, revision, "adopt"))} />
+                Adopt new entry · {retestPlanLabel(preview.legacyAdoptPrescription)}
+              </label>
+            </fieldset>
+          )}
+          <p><strong>{preview.activeDay === "solo" ? "Solo" : `Day ${preview.activeDay}`} workout:</strong> {retestPlanLabel(preview.displayedPrescription)}</p>
+          {preview.wasLighterWeek && preview.lighterWeekEndsAt !== null && (
+            <p>The lighter week continues through {dateLabel(preview.lighterWeekEndsAt)}. This is the easier prescription shown during that week.</p>
+          )}
+          {preview.newMax >= 30 && <div><p><strong>Maintenance Day A:</strong> {retestPlanLabel(preview.prescriptions.A)}</p><p><strong>Maintenance Day B:</strong> {retestPlanLabel(preview.prescriptions.B)}</p></div>}
+          <div className="button-row">
+            <button className="button button-primary" type="button" disabled={pending || (preview.legacyChoiceRequired && preview.legacyChoice === null)} onClick={() => void confirmRetest()}>{pending ? "Saving…" : "Confirm retest"}</button>
+            <button className="button" type="button" disabled={pending} onClick={() => setPreview(null)}>Cancel</button>
+          </div>
+        </section>
+      )}
       <RetestPreparation />
     </section>
   );
 }
 
-export function ProgressScreen({ progress, now, onRetest, onDefer }: ProgressScreenProps) {
+export function ProgressScreen({ progress, revision, now, onRetest, onDefer }: ProgressScreenProps) {
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const retestCount = progress.history.filter((entry) => entry.kind === "retest").length;
   const visibleEntries = progress.history
@@ -158,6 +225,7 @@ export function ProgressScreen({ progress, now, onRetest, onDefer }: ProgressScr
       <RetestForm
         key={`${progress.testedAt}-${progress.testedMax}-${progress.history.find((entry) => entry.kind === "retest")?.id ?? "initial"}`}
         progress={progress}
+        revision={revision}
         now={now}
         onRetest={onRetest}
         onDefer={onDefer}

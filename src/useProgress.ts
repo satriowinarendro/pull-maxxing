@@ -133,7 +133,7 @@ export function useProgress(): ProgressController {
     const latest = currentView.current;
     if (pendingRestore.current || latest.health === "invalid" || latest.snapshot !== null || latest.health === "loading") return;
     const progress = createProgress(max, now, workoutId);
-    const memorySnapshot: Snapshot = { version: 2, revision: 1, progress };
+    const memorySnapshot: Snapshot = { version: 3, revision: 1, progress };
     const storage = browserStorage();
     if (!storage || latest.health === "unavailable" || latest.health === "session-only") {
       setView({

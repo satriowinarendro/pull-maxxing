@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { initialPrescriptions } from "./program";
+import type { Progress, TrainingDay } from "./model";
+import { applyTrainingAction, createProgress } from "./progress";
+import { previewRetest, previewRetestChoice } from "./retests";
+
+function open(progress: Progress, id: string, now: number): Progress {
+  return applyTrainingAction(progress, { type: "OPEN_WORKOUT", id, now });
+}
+
+function complete(progress: Progress, id: string, now: number): Progress {
+  const active = progress.activeWorkout;
+  if (!active) throw new Error("Missing active workout");
+  return applyTrainingAction(progress, {
+    type: "CHECK_IN", workoutId: active.id, day: active.day, feedback: "about-right", now,
+    historyId: `history-${id}`, offerId: `offer-${id}`,
+  });
+}
+
+function retest(progress: Progress, max: number, now: number, choice?: "continue" | "adopt"): Progress {
+  return applyTrainingAction(progress, {
+    type: "RETEST", max, now, workoutId: `retest-workout-${now}`, historyId: `retest-history-${now}`, legacyChoice: choice,
+  });
+}
+
+function setTargets(progress: Progress, day: TrainingDay, movement: string, targets: number[]) {
+  const prescription = progress.prescriptions[day];
+  if (!prescription) throw new Error(`No ${day} prescription`);
+  const exercise = prescription.exercises.find((item) => item.movement === movement);
+  if (!exercise) throw new Error(`No ${movement} exercise`);
+  exercise.targets = targets;
+}
+
+describe("v1.3 retest transitions", () => {
+  it("carries a completed max-6 6×3 dose to max 7, but does not carry an accepted-only dose", () => {
+    let completedDose = createProgress(6, 0);
+    setTargets(completedDose, "solo", "strict", [3, 3, 3, 3, 3, 3]);
+    completedDose.activeWorkout = null;
+    completedDose = open(completedDose, "completed-dose", 1);
+    completedDose = complete(completedDose, "completed-dose", 2);
+    const carried = retest(completedDose, 7, 3);
+    expect(carried.prescriptions.solo?.exercises[0]?.targets).toEqual([3, 3, 3, 3, 3, 3]);
+
+    let acceptedOnly = createProgress(6, 0);
+    setTargets(acceptedOnly, "solo", "strict", [3, 3, 3, 3, 3, 3]);
+    acceptedOnly.activeWorkout = null;
+    const fresh = retest(acceptedOnly, 7, 4);
+    expect(fresh.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2, 2, 2]);
+  });
+
+  it("carries the completed portion of a sixth Day B set from 24 to 25", () => {
+    let progress = createProgress(24, 0);
+    progress.activeWorkout = null;
+    progress.activeDay = "B";
+    setTargets(progress, "B", "strict", [7, 7, 7, 7, 7, 4]);
+    progress = open(progress, "day-b", 1);
+    progress = complete(progress, "day-b", 2);
+    const changed = retest(progress, 25, 3);
+    expect(changed.prescriptions.B?.exercises[0]?.targets).toEqual([8, 8, 8, 8, 8, 4]);
+  });
+
+  it("maps a confirmed legacy 4×4 dose to 16 on the shared sequence, while unknown history offers a choice", () => {
+    let confirmed = createProgress(7, 0);
+    setTargets(confirmed, "solo", "strict", [4, 4, 4, 4]);
+    confirmed.activeWorkout = null;
+    confirmed = open(confirmed, "legacy-completed", 1);
+    confirmed = complete(confirmed, "legacy-completed", 2);
+    expect(retest(confirmed, 8, 3).prescriptions.solo?.exercises[0]?.targets).toEqual([3, 3, 3, 3, 2, 2]);
+
+    let unknown = createProgress(7, 0);
+    setTargets(unknown, "solo", "strict", [4, 4, 4, 4]);
+    unknown.activeWorkout = null;
+    const preview = previewRetestChoice(unknown, 8, 10, 5);
+    expect(preview.legacyChoiceRequired).toBe(true);
+    expect(preview.legacyCurrentPrescription?.exercises[0]?.targets).toEqual([4, 4, 4, 4]);
+    expect(preview.legacyAdoptPrescription?.exercises[0]?.targets).toEqual([2, 2, 2, 2, 2, 2]);
+    expect(previewRetestChoice(unknown, 8, 10, 5, "continue").prescriptions.solo?.exercises[0]?.targets).toEqual([4, 4, 4, 4]);
+    expect(previewRetestChoice(unknown, 8, 10, 5, "adopt").prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2, 2, 2]);
+  });
+
+  it("keeps a lower comparable short-set dose below the new entry", () => {
+    let progress = createProgress(8, 0);
+    setTargets(progress, "solo", "strict", [1, 1, 1, 1, 1, 1]);
+    progress.activeWorkout = null;
+    const changed = retest(progress, 7, 1);
+    expect(changed.prescriptions.solo?.exercises[0]?.targets).toEqual([1, 1, 1, 1, 1, 1]);
+  });
+
+  it("enters exact maintenance targets at 30 and keeps those ceilings above 30", () => {
+    let at29 = createProgress(29, 0);
+    setTargets(at29, "A", "strict", [26, 15, 15]);
+    setTargets(at29, "B", "strict", [9, 9, 9, 9, 9, 8]);
+    at29.activeWorkout = null;
+    const at30 = retest(at29, 30, 1);
+    expect(at30.prescriptions.A?.exercises[0]?.targets).toEqual([21, 15, 15]);
+    expect(at30.prescriptions.B?.exercises[0]?.targets).toEqual([9, 9, 9, 9, 9]);
+
+    let high = createProgress(30, 0);
+    setTargets(high, "A", "strict", [21, 15, 15]);
+    setTargets(high, "B", "strict", [9, 9, 9, 9, 9]);
+    high.activeWorkout = null;
+    for (const max of [31, 40]) {
+      const result = retest(high, max, max);
+      expect(result.prescriptions.A?.exercises[0]?.targets).toEqual([21, 15, 15]);
+      expect(result.prescriptions.B?.exercises[0]?.targets).toEqual([9, 9, 9, 9, 9]);
+    }
+  });
+
+  it("starts an easier new maintenance entry with a return step when the 29-to-30 transition happens during recovery", () => {
+    let progress = createProgress(29, 0);
+    progress.activeWorkout = null;
+    setTargets(progress, "A", "strict", [19, 15, 15]);
+    progress.recovery.A = [{
+      prescription: initialPrescriptions(29).A!,
+      assistanceLevel: progress.assistanceLevel,
+      rowHeightLevel: progress.rowHeightLevel,
+      assistanceMethod: progress.assistance,
+      assistanceSetup: progress.assistanceSetups[progress.assistance],
+      rowSetup: progress.rowSetup,
+      variation: null,
+    }];
+    const changed = retest(progress, 30, 1);
+    expect(changed.prescriptions.A?.exercises[0]?.targets).toEqual([20, 15, 15]);
+    expect(changed.recovery.A).toHaveLength(1);
+    expect(changed.recovery.A[0]?.prescription.exercises[0]?.targets).toEqual([21, 15, 15]);
+  });
+
+  it("previews the ordinary dose after a lighter week has expired, even without an active workout", () => {
+    const progress = createProgress(10, 0);
+    progress.lighterWeekEndsAt = 100;
+    expect(previewRetest(progress, 10, 99).displayedPrescription?.exercises[0]?.targets).toEqual([7, 5]);
+    expect(previewRetest(progress, 10, 100).displayedPrescription?.exercises[0]?.targets).toEqual([7, 5, 5]);
+  });
+});

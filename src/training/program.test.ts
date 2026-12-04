@@ -138,8 +138,7 @@ describe("progression ceilings", () => {
       for (let sixth = 1; sixth <= bTarget; sixth += 1) {
         const expected = [bTarget, bTarget, bTarget, bTarget, bTarget, sixth];
         expect(targetValues(nextHarderOffer(progress, "B"))).toEqual(expected);
-        if (sixth < bTarget) bTargets[5] = sixth;
-        else bTargets.push(sixth);
+        bTargets[5] = sixth;
       }
       expect(nextHarderOffer(progress, "B")).toBeNull();
     }
@@ -154,6 +153,17 @@ describe("progression ceilings", () => {
     const max3 = createProgress(3, 0);
     expect(nextHarderOffers(max3, "solo").map((option) => option.movement)).toEqual(["assisted", "strict"]);
     expect(nextHarderOffer(max3, "solo")?.movement).toBe("strict");
+  });
+
+  it("progresses max 3 strict singles by adding one rep to the first shortest set", () => {
+    const progress = createProgress(3, 0);
+    const steps = [[2, 1, 1], [2, 2, 1], [2, 2, 2]];
+    for (const expected of steps) {
+      const offer = nextHarderOffers(progress, "solo").find((candidate) => candidate.movement === "strict");
+      expect(targetValues(offer?.kind === "sets" ? offer : null)).toEqual(expected);
+      progress.prescriptions.solo!.exercises[0]!.targets = expected;
+    }
+    expect(nextHarderOffers(progress, "solo").some((candidate) => candidate.movement === "strict")).toBe(false);
   });
 
   it("keeps the beginner rep cap below the tested max and stops maintenance overload", () => {

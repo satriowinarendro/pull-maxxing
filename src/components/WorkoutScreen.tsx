@@ -1,4 +1,4 @@
-import type { Feedback, Progress, TrainingDay, GuideMovement } from "../training/model";
+import type { AssistanceMethod, Feedback, Prescription, Progress, TrainingDay, GuideMovement, Variation } from "../training/model";
 import { currentPrescription } from "../training/progress";
 import { isAlternatingPlan, isRetestDue } from "../training/model";
 import { DAY_NAMES, FINAL_MILESTONE, milestoneText, restRange } from "../training/program";
@@ -10,11 +10,14 @@ interface WorkoutScreenProps {
   progress: Progress;
   now: number;
   onSwitchDay: (day: TrainingDay) => void;
-  onFeedback: (feedback: Feedback, workoutId: string, day: TrainingDay) => void;
+  onFeedback: (feedback: Feedback, workoutId: string, day: TrainingDay, displayed: {
+    prescription: Prescription; wasLighterWeek: boolean; variation: Variation | null;
+    assistanceMethod: AssistanceMethod; assistanceSetup: string; rowSetup: string;
+  }) => void;
   onOpenWorkout: () => void;
   onOpenGuide: (movement: GuideMovement) => void;
   onOpenProgress: () => void;
-  onAcceptOffer: (offerId: string) => void;
+  onAcceptOffer: (offerId: string, movement?: import("../training/model").Movement, setup?: string) => void;
   onDeclineOffer: (offerId: string) => void;
   onDismissAssistance: () => void;
 }
@@ -218,7 +221,14 @@ export function WorkoutScreen({
                 className="feedback-choice"
                 key={option.value}
                 type="button"
-                onClick={() => onFeedback(option.value, activeWorkout.id, activeWorkout.day)}
+                onClick={() => onFeedback(option.value, activeWorkout.id, activeWorkout.day, {
+                  prescription: currentWorkout,
+                  wasLighterWeek: activeLighterWeek,
+                  variation: progress.variation?.day === activeWorkout.day ? progress.variation : null,
+                  assistanceMethod: progress.assistance,
+                  assistanceSetup: progress.assistanceSetups[progress.assistance],
+                  rowSetup: progress.rowSetup,
+                })}
               >
                 <strong>{option.label}</strong>
                 <span>{option.detail}</span>

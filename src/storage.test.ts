@@ -41,7 +41,7 @@ describe("versioned local storage", () => {
     const storage = new MemoryStorage();
     expect(readSnapshot(storage)).toEqual({ status: "missing", raw: null });
     storage.value = JSON.stringify(makeSnapshot(createProgress(7, 10), 4));
-    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 2, revision: 4 } });
+    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 3, revision: 4 } });
     storage.value = "{";
     expect(readSnapshot(storage).status).toBe("invalid");
     storage.value = JSON.stringify({ version: 2, revision: 1, progress: {} });
@@ -50,7 +50,7 @@ describe("versioned local storage", () => {
     expect(readSnapshot(storage).status).toBe("unavailable");
   });
 
-  it("migrates v1 rows in memory, preserves the raw save, and writes v2 on the next mutation", async () => {
+  it("migrates v1 rows in memory, preserves the raw save, and writes v3 on the next mutation", async () => {
     const storage = new MemoryStorage();
     const starting = createProgress(7, 10, "first-workout");
     const checkedIn = applyTrainingAction(starting, {
@@ -68,17 +68,17 @@ describe("versioned local storage", () => {
     storage.value = raw;
 
     const read = readSnapshot(storage);
-    expect(read).toMatchObject({ status: "valid", raw, snapshot: { version: 2, revision: 8 } });
+    expect(read).toMatchObject({ status: "valid", raw, snapshot: { version: 3, revision: 8 } });
     if (read.status !== "valid") throw new Error("Expected migrated progress");
     expect(read.snapshot.progress.history[0]).toMatchObject({ kind: "workout", target: { kind: "unrecorded" } });
     expect(storage.value).toBe(raw);
-    expect(decodeSnapshotJSON(raw)).toMatchObject({ status: "valid", snapshot: { version: 2, revision: 8 } });
+    expect(decodeSnapshotJSON(raw)).toMatchObject({ status: "valid", snapshot: { version: 3, revision: 8 } });
 
     const updated = await transactSnapshot(storage, 8, (progress) =>
       applyTrainingAction(progress, { type: "DEFER_RETEST", now: 30 }),
     );
     expect(updated.status).toBe("saved");
-    expect(JSON.parse(storage.value!).version).toBe(2);
+    expect(JSON.parse(storage.value!).version).toBe(3);
     expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { revision: 9 } });
   });
 
@@ -90,6 +90,42 @@ describe("versioned local storage", () => {
     expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { revision: 1, progress: { activeWorkout: { id: "first-workout" } } } });
     const second = await saveInitialProgress(storage, createProgress(4, 11));
     expect(second.status).toBe("stale");
+  });
+
+  it("preserves a legacy 7–9 workout in place and adds a gradual return step only for a visible reduction", () => {
+    const makeLegacy = (targets: number[]) => ({
+      version: 2,
+      revision: 4,
+      progress: {
+        testedMax: 7,
+        testedAt: 100,
+        assistance: "foot",
+        prescriptions: { solo: { day: "solo", exercises: [{ movement: "strict", targets }] }, A: null, B: null },
+        comfortableStreaks: { solo: 1, A: 0, B: 0 },
+        difficultStreak: 0,
+        offers: [],
+        acceptedAssistance: null,
+        lighterWeekEndsAt: null,
+        retestDeferredUntil: null,
+        activeDay: "solo",
+        activeWorkout: { id: "legacy-active", day: "solo", openedAt: 101 },
+        confirmedHistoryId: null,
+        history: [],
+      },
+    });
+
+    const reduced = decodeSnapshotJSON(JSON.stringify(makeLegacy([2, 2, 2, 2])));
+    expect(reduced.status).toBe("valid");
+    if (reduced.status !== "valid") throw new Error("Expected legacy progress");
+    expect(reduced.snapshot.progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2]);
+    expect(reduced.snapshot.progress.activeWorkout).toMatchObject({ id: "legacy-active", day: "solo" });
+    expect(reduced.snapshot.progress.recovery.solo[0]?.prescription.exercises[0]?.targets).toEqual([3, 2, 2, 2]);
+
+    const unreduced = decodeSnapshotJSON(JSON.stringify(makeLegacy([3, 3, 3, 3])));
+    expect(unreduced.status).toBe("valid");
+    if (unreduced.status !== "valid") throw new Error("Expected legacy progress");
+    expect(unreduced.snapshot.progress.recovery.solo).toEqual([]);
+    expect(unreduced.snapshot.progress.prescriptions.solo?.exercises[0]?.targets).toEqual([3, 3, 3, 3]);
   });
 
   it("opens an existing milestone-only save with workouts and preserves its test, history, and assistance", async () => {
@@ -111,7 +147,6 @@ describe("versioned local storage", () => {
       const { kind: _kind, target: _target, ...row } = entry;
       return row;
     });
-    const migratedHistory = legacyHistory.map((entry) => ({ kind: "workout", ...entry, target: { kind: "unrecorded" } }));
     storage.value = JSON.stringify({ version: 1, revision: 8, progress: { ...legacy, history: legacyHistory } });
     const result = await transactSnapshot(storage, 8, (progress) =>
       applyTrainingAction(progress, { type: "OPEN_WORKOUT", id: "next-day", now: 30 }),
@@ -122,7 +157,9 @@ describe("versioned local storage", () => {
       snapshot: {
         revision: 9,
         progress: {
-          testedMax: 27, testedAt: 20, assistance: "band", history: migratedHistory,
+          testedMax: 27, testedAt: 20, assistance: "band", history: expect.arrayContaining([
+            expect.objectContaining({ kind: "workout", id: "first-entry", completionConfirmed: false, target: { kind: "unrecorded" } }),
+          ]),
           retestDeferredUntil: 99, activeWorkout: { id: "next-day", day: "A" },
           prescriptions: { A: { exercises: [{ targets: [19, 14, 14] }] } },
         },
@@ -185,7 +222,38 @@ describe("versioned local storage", () => {
     const expectedRaw = storage.value;
     const imported = makeSnapshot(createProgress(12, 20), 900);
     const result = await restoreSnapshot(storage, imported, expectedRaw);
-    expect(result).toMatchObject({ status: "restored", snapshot: { version: 2, revision: 6, progress: { testedMax: 12 } } });
+    expect(result).toMatchObject({ status: "restored", snapshot: { version: 3, revision: 6, progress: { testedMax: 12 } } });
+  });
+
+  it("migrates a v2 snapshot to v3 with conservative recovery defaults", () => {
+    const current = makeSnapshot(createProgress(7, 10), 4);
+    const {
+      assistanceLevel: _assistanceLevel,
+      rowHeightLevel: _rowHeightLevel,
+      assistanceSetups: _assistanceSetups,
+      rowSetup: _rowSetup,
+      recovery: _recovery,
+      lastComparableDoses: _lastComparableDoses,
+      variation: _variation,
+      ceilingStreaks: _ceilingStreaks,
+      ...legacyProgress
+    } = current.progress;
+    const raw = JSON.stringify({ version: 2, revision: 5, progress: legacyProgress });
+    const migrated = decodeSnapshotJSON(raw);
+    expect(migrated).toMatchObject({
+      status: "valid",
+      snapshot: {
+        version: 3,
+        revision: 5,
+        progress: {
+          assistanceSetups: { foot: "Same stable foot support" },
+          rowSetup: "Same safely secured bar height",
+          recovery: { solo: [], A: [], B: [] },
+          lastComparableDoses: { solo: null, A: null, B: null },
+          history: [],
+        },
+      },
+    });
   });
 
   it("starts restored revision at 1 for missing or unreadable destination data and rejects unsafe timestamps", async () => {

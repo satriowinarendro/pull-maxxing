@@ -11,6 +11,20 @@ export const FINAL_MILESTONE = 30;
 export const MILESTONE_SEQUENCE = [1, 3, 5, 7, 10, 15, 20, 25, FINAL_MILESTONE] as const;
 const ENDURANCE_PLAN_START = 10;
 
+export const SHORT_SET_SEQUENCE: readonly (readonly number[])[] = [
+  [2, 2, 2, 2],
+  [2, 2, 2, 2, 2],
+  [2, 2, 2, 2, 2, 2],
+  [3, 2, 2, 2, 2, 2],
+  [3, 3, 2, 2, 2, 2],
+  [3, 3, 3, 2, 2, 2],
+  [3, 3, 3, 3, 2, 2],
+  [3, 3, 3, 3, 3, 2],
+  [3, 3, 3, 3, 3, 3],
+  [3, 3, 3, 3, 3, 3, 3],
+  [3, 3, 3, 3, 3, 3, 3, 3],
+];
+
 export function parseMaxInput(raw: string): number | null {
   const value = raw.trim();
   if (!/^\d+$/.test(value)) return null;
@@ -122,6 +136,10 @@ function nextStrictTargets(max: number, day: TrainingDay, targets: readonly numb
     return index >= 0 ? next : null;
   }
   if (max <= 9) {
+    const ladderStart = max <= 6 ? 0 : 2;
+    const ladderIndex = SHORT_SET_SEQUENCE.findIndex((step) => step.length === next.length && step.every((target, index) => target === next[index]));
+    if (ladderIndex >= ladderStart) return SHORT_SET_SEQUENCE[ladderIndex + 1] ? [...SHORT_SET_SEQUENCE[ladderIndex + 1]!] : null;
+    if (next.some((target) => target > 3) || (max >= 7 && next.length <= 4 && next.every((target) => target === 3))) return null;
     const allDoubles = next.every((target) => target === 2);
     if (max <= 6 && allDoubles && next.length < 6) return [...next, 2];
     const belowThree = next.findIndex((target) => target < 3);
@@ -154,7 +172,7 @@ function nextStrictTargets(max: number, day: TrainingDay, targets: readonly numb
 }
 
 export type HarderOffer =
-  | { kind: "sets"; movement: ExercisePrescription["movement"]; prescription: Prescription; rowHeightLevel?: number }
+  | { kind: "sets"; movement: ExercisePrescription["movement"]; prescription: Prescription; assistanceLevel?: number; rowHeightLevel?: number }
   | { kind: "assistance"; movement: "assisted"; targets: number[]; assistanceLevel: number }
   | null;
 
@@ -227,29 +245,31 @@ export function nextHarderOffer(progress: Progress, day: TrainingDay): HarderOff
 }
 
 export type EasierOffer =
-  | { kind: "sets"; prescription: Prescription }
-  | { kind: "assistance"; targets: number[] }
+  | { kind: "sets"; movement: ExercisePrescription["movement"]; prescription: Prescription }
+  | { kind: "assistance"; movement: "assisted"; targets: number[]; assistanceLevel: number }
   | null;
 
-export function nextEasierOffer(progress: Progress, day: TrainingDay): EasierOffer {
+export function nextEasierOffer(progress: Progress, day: TrainingDay, chosenMovement?: ExercisePrescription["movement"]): EasierOffer {
   const prescription = progress.prescriptions[day];
   if (!prescription) return null;
 
-  const assisted = prescription.exercises.find((item) => item.movement === "assisted");
-  if (assisted) {
+  const movement = chosenMovement ?? prescription.exercises.find((item) => item.movement === "strict")?.movement ?? prescription.exercises[0]?.movement;
+  if (!movement) return null;
+  const item = prescription.exercises.find((exercise) => exercise.movement === movement);
+  if (!item) return null;
+  if (item.movement === "assisted") {
+    const assisted = item;
     const highest = Math.max(...assisted.targets);
     if (highest > 5) {
       const index = assisted.targets.indexOf(highest);
       const targets = [...assisted.targets];
       targets[index]! -= 1;
-      return { kind: "sets", prescription: updateExercise(prescription, "assisted", targets) };
+      return { kind: "sets", movement: "assisted", prescription: updateExercise(prescription, "assisted", targets) };
     }
-    return { kind: "assistance", targets: [...assisted.targets] };
+    return { kind: "assistance", movement: "assisted", targets: [...assisted.targets], assistanceLevel: Math.max(0, (progress.assistanceLevel ?? 1) - 1) };
   }
 
-  const primary = prescription.exercises.find((item) => item.movement === "strict") ?? prescription.exercises[0];
-  if (!primary) return null;
-  const targets = [...primary.targets];
+  const targets = [...item.targets];
   const allSingles = targets.every((target) => target === 1);
   if (allSingles && targets.length > 1) {
     targets.pop();
@@ -260,5 +280,5 @@ export function nextEasierOffer(progress: Progress, day: TrainingDay): EasierOff
     const index = targets.indexOf(highest);
     targets[index]! = Math.max(1, targets[index]! - 1);
   }
-  return { kind: "sets", prescription: updateExercise(prescription, primary.movement, targets) };
+  return { kind: "sets", movement, prescription: updateExercise(prescription, movement, targets) };
 }
