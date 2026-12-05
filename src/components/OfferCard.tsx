@@ -29,13 +29,12 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
           const detail = choice.kind === "sets"
             ? formatTargets(choice.prescription.exercises.find((exercise) => exercise.movement === choice.movement)?.targets ?? [])
             : `${choice.direction === "less" ? "Use a little less help" : "Use a little more help"} · ${formatTargets(choice.targets)}`;
-          const needsSetup = choice.kind === "assistance" ? !choice.targetSetup
-            : choice.movement === "rows" && choice.rowHeightLevel !== undefined && !choice.targetRowSetup;
+          const needsSetup = choice.kind === "assistance" && !choice.targetSetup;
           return (
             <div className={`movement-choice${choice.choiceId === offer.selectedChoiceId ? " suggested-choice" : ""}`} key={choice.choiceId}>
               {choice.choiceId === offer.selectedChoiceId && <p className="suggested-choice-label">Suggested starting choice</p>}
               <p><strong>{nameFor(choice.movement)}</strong>{detail ? ` · ${detail}` : ""}</p>
-              {needsSetup && <label>Current setup: {choice.kind === "assistance" ? choice.sourceSetup : choice.sourceRowSetup}. Next safe setup
+              {choice.kind === "assistance" && needsSetup && <label>Current setup: {choice.sourceSetup}. Next safe setup
                 <input value={setup} maxLength={120} onChange={(event) => setSetup(event.currentTarget.value)} placeholder="Describe the repeatable change" />
               </label>}
               {choice.kind === "assistance" && <p>Adjust {assistanceLabel(choice.method).toLowerCase()} one repeatable step. You can decline if you do not have a safe next setup.</p>}
@@ -98,14 +97,9 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
           </label>}
         </div>
       )}
-      {offer.kind === "sets" && offer.rowHeightLevel !== undefined && !offer.targetRowSetup && (
-        <label>Current row setup: {offer.sourceRowSetup ?? progress.rowSetup}. Next safe row setup
-          <input value={setup} maxLength={120} onChange={(event) => setSetup(event.currentTarget.value)} placeholder="Describe the secured bar height" />
-        </label>
-      )}
       <p className="offer-max">Your tested max stays at {progress.testedMax}.</p>
       <div className="button-row">
-        <button className="button button-primary" type="button" disabled={((offer.kind === "assistance" && !offer.targetSetup) || (offer.kind === "sets" && offer.rowHeightLevel !== undefined && !offer.targetRowSetup)) && !setup.trim()} onClick={() => onAccept(offer.id, undefined, setup || (offer.kind === "assistance" ? offer.targetSetup : offer.kind === "sets" ? offer.targetRowSetup : undefined))}>Try it</button>
+        <button className="button button-primary" type="button" disabled={offer.kind === "assistance" && !offer.targetSetup && !setup.trim()} onClick={() => onAccept(offer.id, undefined, setup || (offer.kind === "assistance" ? offer.targetSetup : offer.kind === "sets" ? offer.targetRowSetup : undefined))}>Try it</button>
         <button className="button" type="button" onClick={() => onDecline(offer.id)}>Repeat current workout</button>
       </div>
     </section>

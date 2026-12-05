@@ -1,9 +1,9 @@
 export type AppTab = "training" | "progress" | "guide";
 
 const tabs: { id: AppTab; label: string; href: string }[] = [
-  { id: "training", label: "Training", href: "#training" },
+  { id: "training", label: "Workout", href: "#training" },
+  { id: "guide", label: "Learn", href: "#guide" },
   { id: "progress", label: "Progress", href: "#progress" },
-  { id: "guide", label: "Form guide", href: "#guide" },
 ];
 
 interface NavigationProps {

@@ -3,20 +3,33 @@ import { z } from "zod";
 export const MOVEMENTS = ["strict", "assisted", "rows"] as const;
 export const ASSISTANCE_METHODS = ["foot", "band", "machine"] as const;
 export const DAYS = ["solo", "A", "B"] as const;
-export const FEEDBACK = ["comfortable", "about-right", "too-hard"] as const;
+export const FEEDBACK = ["comfortable", "about-right", "difficult", "modified"] as const;
 export const GUIDE_MOVEMENTS = ["strict", "assisted", "rows", "scapular", "negative"] as const;
-export const VARIATION_KINDS = ["assisted-finish", "weighted", "timed"] as const;
 
 export type Movement = (typeof MOVEMENTS)[number];
 export type AssistanceMethod = (typeof ASSISTANCE_METHODS)[number];
 export type TrainingDay = (typeof DAYS)[number];
 export type Feedback = (typeof FEEDBACK)[number];
 export type GuideMovement = (typeof GUIDE_MOVEMENTS)[number];
-export type VariationKind = (typeof VARIATION_KINDS)[number];
 
 const DateTimestampSchema = z.number().int().min(0).max(8_639_997_580_800_000);
 const SafeCountSchema = z.number().int().safe().nonnegative();
 const SetupTextSchema = z.string().trim().min(1).max(120);
+
+export const MODIFICATION_CATEGORIES = ["did-less", "changed-support", "swapped-movement", "something-else"] as const;
+export type ModificationCategory = (typeof MODIFICATION_CATEGORIES)[number];
+
+export const WorkoutOutcomeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("comfortable"), completion: z.literal("as-planned") }).strict(),
+  z.object({ kind: z.literal("about-right"), completion: z.literal("as-planned") }).strict(),
+  z.object({ kind: z.literal("difficult"), completion: z.literal("unspecified") }).strict(),
+  z.object({
+    kind: z.literal("modified"),
+    completion: z.literal("unspecified"),
+    category: z.enum(MODIFICATION_CATEGORIES).optional(),
+  }).strict(),
+]);
+export type WorkoutOutcome = z.infer<typeof WorkoutOutcomeSchema>;
 
 export const ExercisePrescriptionSchema = z.object({
   movement: z.enum(MOVEMENTS),
@@ -30,21 +43,6 @@ export const PrescriptionSchema = z.object({
 
 export type ExercisePrescription = z.infer<typeof ExercisePrescriptionSchema>;
 export type Prescription = z.infer<typeof PrescriptionSchema>;
-
-export const VariationSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("assisted-finish"), day: z.enum(["solo", "A"]) }),
-  z.object({
-    kind: z.literal("weighted"),
-    day: z.enum(["solo", "A"]),
-    load: z.number().positive().finite(),
-    unit: z.enum(["kg", "lb"]),
-    previouslyPracticed: z.boolean(),
-    equipmentReady: z.boolean(),
-    coachSupervised: z.boolean(),
-  }),
-  z.object({ kind: z.literal("timed"), day: z.literal("B") }),
-]);
-export type Variation = z.infer<typeof VariationSchema>;
 
 const OfferChoiceSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -134,52 +132,6 @@ export const AcceptedAssistanceSchema = z.object({
   acceptedAt: DateTimestampSchema,
 });
 
-const LoggedExerciseSchema = z.object({
-  movement: z.enum(MOVEMENTS),
-  sets: z.array(z.number().int().positive()).min(1),
-});
-
-const SetResultSchema = z.object({
-  reps: SafeCountSchema,
-  assistedReps: SafeCountSchema.optional(),
-  skipped: z.boolean().default(false),
-});
-export type SetResult = z.infer<typeof SetResultSchema>;
-
-const WeightedResultSchema = z.object({
-  load: z.number().positive().finite(),
-  unit: z.enum(["kg", "lb"]),
-  reps: SafeCountSchema,
-  completed: z.boolean(),
-});
-
-export const LoggedExerciseResultSchema = z.object({
-  movement: z.enum(MOVEMENTS),
-  actualSets: z.array(SetResultSchema).min(1).optional(),
-  substitutedWith: z.enum(MOVEMENTS).nullable().optional(),
-  supportMethod: z.enum(ASSISTANCE_METHODS).optional(),
-  supportSetup: SetupTextSchema.optional(),
-  rowSetup: SetupTextSchema.optional(),
-  weighted: WeightedResultSchema.optional(),
-  timedReps: z.array(SafeCountSchema.nullable()).min(1).optional(),
-  elapsedSeconds: z.number().positive().finite().optional(),
-  skippedIntervals: z.array(SafeCountSchema).optional(),
-  negativeSeconds: z.array(z.number().positive().finite()).max(2).optional(),
-  negativeControl: z.array(z.boolean()).max(2).optional(),
-  supportedTopHold: z.boolean().optional(),
-});
-export type LoggedExerciseResult = z.infer<typeof LoggedExerciseResultSchema>;
-
-const WorkoutHistoryFieldsSchema = z.object({
-  id: z.string().min(1),
-  workoutId: z.string().min(1),
-  completedAt: DateTimestampSchema,
-  day: z.enum(DAYS),
-  feedback: z.enum(FEEDBACK),
-  exercises: z.array(LoggedExerciseSchema),
-  wasLighterWeek: z.boolean(),
-});
-
 export const WorkoutTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("milestone"), reps: z.number().int().positive() }),
   z.object({ kind: z.literal("maintenance") }),
@@ -194,35 +146,96 @@ export const RetestEntrySchema = z.object({
   newMax: SafeCountSchema,
   milestoneCrossed: z.number().int().positive().nullable(),
   summary: z.string().max(240).optional(),
+  testCycle: SafeCountSchema,
+  prompt: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("repeatable-work"),
+      day: z.enum(DAYS),
+      before: PrescriptionSchema,
+      after: PrescriptionSchema,
+      evidence: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("completed-dose-step") }).strict(),
+        z.object({
+          kind: z.literal("accepted-harder-setup"),
+          movement: z.enum(["assisted", "rows"]),
+          previousSetup: SetupTextSchema,
+          newSetup: SetupTextSchema,
+          previousLevel: SafeCountSchema,
+          newLevel: SafeCountSchema,
+        }).strict(),
+      ]),
+    }).strict(),
+    z.object({ kind: z.literal("unchanged-workout") }).strict(),
+  ]).optional(),
 });
 
-const WorkoutEntrySchema = z.object({
-  ...WorkoutHistoryFieldsSchema.shape,
-  kind: z.literal("workout"),
+const AcceptedHarderSetupSchema = z.discriminatedUnion("movement", [
+  z.object({
+    movement: z.literal("assisted"),
+    previousMethod: z.enum(ASSISTANCE_METHODS),
+    newMethod: z.enum(ASSISTANCE_METHODS),
+    previousSetup: SetupTextSchema,
+    newSetup: SetupTextSchema,
+    previousLevel: SafeCountSchema,
+    newLevel: SafeCountSchema,
+    previousPrescription: PrescriptionSchema,
+    entryPrescription: PrescriptionSchema,
+  }).strict(),
+  z.object({
+    movement: z.literal("rows"),
+    previousSetup: SetupTextSchema,
+    newSetup: SetupTextSchema,
+    previousLevel: SafeCountSchema,
+    newLevel: SafeCountSchema,
+    previousPrescription: PrescriptionSchema,
+    entryPrescription: PrescriptionSchema,
+  }).strict(),
+]);
+export type AcceptedHarderSetup = z.infer<typeof AcceptedHarderSetupSchema>;
+
+export const WorkoutEntrySchema = z.object({
+  id: z.string().min(1),
+  workoutId: z.string().min(1),
+  completedAt: DateTimestampSchema,
+  day: z.enum(DAYS),
+  testedMax: SafeCountSchema,
   target: WorkoutTargetSchema,
-  completionConfirmed: z.boolean(),
+  prescription: PrescriptionSchema,
+  testCycle: SafeCountSchema,
+  outcome: WorkoutOutcomeSchema,
+  wasLighterWeek: z.boolean(),
+  assistanceLevel: SafeCountSchema,
+  rowHeightLevel: SafeCountSchema,
   assistanceMethod: z.enum(ASSISTANCE_METHODS).optional(),
   assistanceSetup: SetupTextSchema.optional(),
   rowSetup: SetupTextSchema.optional(),
-  results: z.array(LoggedExerciseResultSchema).optional(),
-  variation: VariationSchema.nullable().optional(),
-});
+  tipsEligible: z.boolean().optional(),
+  capNotice: z.boolean().optional(),
+  kind: z.literal("workout"),
+  acceptedHarderSetup: AcceptedHarderSetupSchema.optional(),
+}).strict();
 export const HistoryEntrySchema = z.discriminatedUnion("kind", [WorkoutEntrySchema, RetestEntrySchema]);
-export type WorkoutEntry = z.infer<typeof WorkoutEntrySchema>;
 export type RetestEntry = z.infer<typeof RetestEntrySchema>;
+export type WorkoutEntry = z.infer<typeof WorkoutEntrySchema>;
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
 export const ActiveWorkoutSchema = z.object({
   id: z.string().min(1),
   day: z.enum(DAYS),
   openedAt: DateTimestampSchema,
-  displayedPrescription: PrescriptionSchema.optional(),
-  wasLighterWeek: z.boolean().optional(),
-  displayedVariation: VariationSchema.nullable().optional(),
-  assistanceMethod: z.enum(ASSISTANCE_METHODS).optional(),
-  assistanceSetup: SetupTextSchema.optional(),
-  rowSetup: SetupTextSchema.optional(),
-});
+  testedMax: SafeCountSchema,
+  target: WorkoutTargetSchema,
+  testCycle: SafeCountSchema,
+  displayedPrescription: PrescriptionSchema,
+  wasLighterWeek: z.boolean(),
+  assistanceMethod: z.enum(ASSISTANCE_METHODS),
+  assistanceSetup: SetupTextSchema,
+  rowSetup: SetupTextSchema,
+  assistanceLevel: SafeCountSchema,
+  rowHeightLevel: SafeCountSchema,
+  acceptedHarderSetup: AcceptedHarderSetupSchema.nullable(),
+}).strict();
+export type ActiveWorkout = z.infer<typeof ActiveWorkoutSchema>;
 
 const DayValuesSchema = z.object({
   solo: PrescriptionSchema.nullable(),
@@ -237,8 +250,8 @@ const RecoveryStepSchema = z.object({
   assistanceMethod: z.enum(ASSISTANCE_METHODS),
   assistanceSetup: SetupTextSchema,
   rowSetup: SetupTextSchema,
-  variation: VariationSchema.nullable(),
 });
+export type RecoveryStep = z.infer<typeof RecoveryStepSchema>;
 const RecoveryValuesSchema = z.object({
   solo: z.array(RecoveryStepSchema),
   A: z.array(RecoveryStepSchema),
@@ -258,12 +271,50 @@ const LastComparableDoseSchema = z.object({
   assistanceMethod: z.enum(ASSISTANCE_METHODS),
   assistanceSetup: SetupTextSchema,
   rowSetup: SetupTextSchema,
-});
+  assistanceLevel: SafeCountSchema,
+  rowHeightLevel: SafeCountSchema,
+}).strict();
 const LastComparableDosesSchema = z.object({
   solo: LastComparableDoseSchema.nullable(),
   A: LastComparableDoseSchema.nullable(),
   B: LastComparableDoseSchema.nullable(),
-});
+}).strict();
+
+const TestCycleDaySchema = z.object({
+  prescription: PrescriptionSchema.nullable(),
+  assistanceMethod: z.enum(ASSISTANCE_METHODS),
+  assistanceSetup: SetupTextSchema,
+  rowSetup: SetupTextSchema,
+  assistanceLevel: SafeCountSchema,
+  rowHeightLevel: SafeCountSchema,
+  completedDose: LastComparableDoseSchema.nullable(),
+}).strict();
+const TestCycleDaysSchema = z.object({
+  solo: TestCycleDaySchema,
+  A: TestCycleDaySchema,
+  B: TestCycleDaySchema,
+}).strict();
+const DayFlagsSchema = z.object({ solo: z.boolean(), A: z.boolean(), B: z.boolean() }).strict();
+
+const UndoReceiptSchema = z.object({
+  eventId: z.string().min(1),
+  workoutId: z.string().min(1),
+  day: z.enum(DAYS),
+  activeDay: z.enum(DAYS),
+  activeWorkout: ActiveWorkoutSchema.nullable(),
+  confirmedHistoryId: z.string().min(1).nullable(),
+  comfortableStreaks: z.object({ solo: SafeCountSchema, A: SafeCountSchema, B: SafeCountSchema }).strict(),
+  aboutRightStreaks: z.object({ solo: SafeCountSchema, A: SafeCountSchema, B: SafeCountSchema }).strict(),
+  ceilingStreaks: z.object({ solo: SafeCountSchema, A: SafeCountSchema, B: SafeCountSchema }).strict(),
+  difficultStreak: SafeCountSchema,
+  lighterWeekEndsAt: DateTimestampSchema.nullable(),
+  offers: z.array(OfferSchema),
+  lastComparableDoses: LastComparableDosesSchema,
+  acceptedHarderSetups: z.object({ solo: AcceptedHarderSetupSchema.nullable(), A: AcceptedHarderSetupSchema.nullable(), B: AcceptedHarderSetupSchema.nullable() }).strict(),
+  testCycleDays: TestCycleDaysSchema,
+  testCycleChanged: DayFlagsSchema,
+}).strict();
+export type UndoReceipt = z.infer<typeof UndoReceiptSchema>;
 
 const ProgressCoreFields = {
   testedMax: SafeCountSchema,
@@ -271,36 +322,40 @@ const ProgressCoreFields = {
   assistance: z.enum(ASSISTANCE_METHODS),
   prescriptions: DayValuesSchema,
   comfortableStreaks: z.object({ solo: SafeCountSchema, A: SafeCountSchema, B: SafeCountSchema }),
+  aboutRightStreaks: z.object({ solo: SafeCountSchema, A: SafeCountSchema, B: SafeCountSchema }).strict(),
   difficultStreak: SafeCountSchema,
   lighterWeekEndsAt: DateTimestampSchema.nullable(),
   retestDeferredUntil: DateTimestampSchema.nullable(),
   activeDay: z.enum(DAYS),
   activeWorkout: ActiveWorkoutSchema.nullable(),
   confirmedHistoryId: z.string().min(1).nullable(),
+  testCycle: SafeCountSchema,
+  testCycleDays: TestCycleDaysSchema,
+  testCycleChanged: DayFlagsSchema,
 };
 
 export const ProgressSchema = z.object({
   ...ProgressCoreFields,
   offers: z.array(OfferSchema),
   acceptedAssistance: AcceptedAssistanceSchema.nullable(),
+  acceptedHarderSetups: z.object({ solo: AcceptedHarderSetupSchema.nullable(), A: AcceptedHarderSetupSchema.nullable(), B: AcceptedHarderSetupSchema.nullable() }).strict(),
   assistanceLevel: SafeCountSchema,
   rowHeightLevel: SafeCountSchema,
   assistanceSetups: AssistanceSetupsSchema,
   rowSetup: SetupTextSchema,
   recovery: RecoveryValuesSchema,
   lastComparableDoses: LastComparableDosesSchema,
-  variation: VariationSchema.nullable(),
   ceilingStreaks: z.object({ solo: SafeCountSchema, A: SafeCountSchema, B: SafeCountSchema }),
-  plateauRetestEligible: z.boolean(),
   history: z.array(HistoryEntrySchema),
+  undoReceipt: UndoReceiptSchema.nullable(),
 });
 export type Progress = z.infer<typeof ProgressSchema>;
 
 export const SnapshotSchema = z.object({
-  version: z.literal(3),
+  version: z.literal(4),
   revision: z.number().int().safe().nonnegative(),
   progress: ProgressSchema,
-});
+}).strict();
 export type Snapshot = z.infer<typeof SnapshotSchema>;
 
 export function emptyPrescriptions(): Progress["prescriptions"] {

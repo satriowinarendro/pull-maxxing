@@ -1,6 +1,6 @@
 # Pull-up training evidence
 
-Nine of the 14 coaching transcripts use rows on the way to the first few pull-ups, and eight use controlled lowering. Around a five-rep max, three describe accumulating short strict sets. Two of those three give essentially the same doubles-to-triples program. For goals of 25–30, two sources pair longer bodyweight sets with shorter repeat sets, but only one lays out a specific two-day schedule.
+Nine of the 14 rep-focused coaching transcripts use rows on the way to the first few pull-ups, and eight use controlled lowering. Around a five-rep max, three describe accumulating short strict sets. Two of those three give essentially the same doubles-to-triples program. For goals of 25–30, two sources pair longer bodyweight sets with shorter repeat sets, but only one lays out a specific two-day schedule. Five supplementary transcripts inform the [weighted pull-up review](#what-the-sources-support-for-weighted-pull-ups).
 
 A **current max** is the number of consecutive reps someone can do in one set. A **target** is the desired future set. Workout totals, timed holds and assisted reps are labeled separately. For example, 10 × 3 means ten sets of three. Completing that workout gives 30 total reps and leaves the single-set max to be tested.
 
@@ -92,7 +92,7 @@ Arabic-language technique guide. Practice pulling the shoulders down at the star
 
 ## Recommendations ranked by transcript agreement
 
-Within each target range, the count is the number of distinct files that recommend that specific method at some point in the range. Each file counts once per row and can support several methods. Ties share rank. The source numbers link to the transcripts. Frequency measures agreement in this collection. The files provide coaching examples and personal reports, with no comparative outcome data for ranking effectiveness. In particular, 08 and 09 share a starting example, set progression and weekly schedule. Sources 05 and 14 also teach a closely matching shoulder-blade progression. A repeated prescription earns a file count each time, but the collection does not establish independent validation.
+Within each target range, the count is the number of distinct files among sources 01–14 that recommend that specific method at some point in the range. Each file counts once per row and can support several methods. Ties share rank. The source numbers link to the transcripts. Frequency measures agreement in this collection. The files provide coaching examples and personal reports, with no comparative outcome data for ranking effectiveness. In particular, 08 and 09 share a starting example, set progression and weekly schedule. Sources 05 and 14 also teach a closely matching shoulder-blade progression. A repeated prescription earns a file count each time, but the collection does not establish independent validation.
 
 ### First pull-up through 5 consecutive reps
 
@@ -140,6 +140,33 @@ Within each target range, the count is the number of distinct files that recomme
 - **Retest timing varies with the program.** Examples include monthly, after reaching 10 × 3, and every 4–8 weeks. The 30+ athlete tested at least weekly. The first-rep negative program retests seconds of controlled lowering after 3–4 weeks. [01] · [08] · [09] · [12] · [06] · [03]
 - **Use the same movement standard to compare maxes.** The beginner guide calls for full range and a controlled descent. The doubles-to-triples test specifies a dead hang, chin above the bar and no swing. The three-rep plateau guide uses a band to recover position. Partial-range practice in the high-rep tips is recorded separately from a strict result. [13] · [08] · [14] · [04]
 
+## What the sources support for weighted pull-ups
+
+The outcome Pull Maxxing tracks is the maximum number of consecutive clean **bodyweight** pull-ups. A higher load for the same reps shows improved weighted strength. To judge transfer to the app’s goal, compare unweighted retests under the same rep standard and account for the bodyweight practice done alongside the weighted work.
+
+### Five supplementary transcripts
+
+| Source | What the coach discusses | What it tells us about bodyweight reps |
+| --- | --- | --- |
+| 15 · Step-by-Step Guide to a 40 kg Weighted Pull-Up | Starts weighted work around 10–12 clean reps with a comfortable technique. Keeps one bodyweight volume day and converts the second day to weighted strength. The example starts at two sets of five, or two sets of four if five feels too difficult, using a load below an already known two-set limit. | The coach reports raising the weight at the same rep count. The split shows how the two sessions can coexist. The outcome is weighted performance. [Readiness, weekly split and result](references/Step-by-Step%20Guide%20to%20a%2040%20kg%20Weighted%20Pull-Up.txt#L113-L163) |
+| 16 · How You Can Achieve a 194% Bodyweight Pull-Up | Suggests a minimum around 6–8 controlled reps, ideally closer to 10, with the upper chest near the bar. Gives a weighted-strength example that progresses from 3 × 3 to 5 × 5. The title refers to a heavy single. | The technique differs from the app’s chin-over-bar standard. Its weighted-strength result leaves the effect on a long bodyweight set open. [Readiness and strength progression](references/How%20You%20Can%20Achieve%20a%20194_%20Bodyweight%20Pull-Up%20_COMPLETE%20SYSTEM_.txt#L19-L110) |
+| 17 · Do THIS Before You Add Weight | Prefers several clean double-digit bodyweight sets before adding weight. The coach argues that load can amplify kicking, shortened range and other habits. | Supports checking form and repeatability. Offers an opinion on readiness without evaluating a weighted program for more unweighted reps. [Readiness and form](references/Do%20THIS%20%20Before%20You%20Add%20Weight.txt#L25-L160) |
+| 18 · Weighted Calisthenics — DON’T DO THIS | Discusses weighted chin-ups, with emphasis on controlled range and reducing an existing load when the reps become rushed. | Helps explain what adding load can expose about technique. Gives no bodyweight starting threshold or rep outcome. [Chin-up technique](references/Weighted%20Calisthenics%20-%20DON_T%20DO%20THIS_.txt#L7-L60) · [Progression](references/Weighted%20Calisthenics%20-%20DON_T%20DO%20THIS_.txt#L97-L132) |
+| 19 · Training for Strength and Size | Uses a weighted chin-up example to discuss effort, how strength and endurance overlap, and how training tends to improve the demands being practiced. | The percentage given later is for a general strength program and refers to one-rep max. The examples supply no starting load or weighted-to-bodyweight rep comparison for pull-ups. [Strength and endurance](references/Training%20For%20Strength%20And%20Size_.txt#L55-L105) · [Percentages and specificity](references/Training%20For%20Strength%20And%20Size_.txt#L136-L195) |
+
+### What to do with the evidence
+
+| Product question | Evidence and implication |
+| --- | --- |
+| Is 8+ clean reps a readiness rule? | The rep-focused guides give examples around 6–10. The supplementary coaches range from 6–8 minimum with a preference for closer to 10, to 10–12, to several clean double-digit sets. Form standards also differ. An eight-rep result alone is an insufficient basis for an app unlock. [01] · [02] · [11] · [15] · [16] · [17] |
+| Can the app calculate added load as a percentage of bodyweight? | The transcripts give a fixed light-load example or work below an already known weighted capacity. Other percentages describe a general one-rep max, an adjustment to a load already in use, or a weighted performance result. They leave a starting percentage for this goal unsupported. [11] · [15] · [16] · [18] · [19] |
+| Is there a weighted rep target for breaking a bodyweight plateau? | The 40 kg guide uses sets of four or five and the 194% guide uses sets of three through five to build weighted strength. The rep-focused 0-to-30 guide uses a different approach for 15→20, choosing a load that allows at least ten and extending the set at bodyweight. The 22→30+ account combines weighted pulls or rows with multiple bodyweight methods and a lighter period. The sources give no comparison that isolates the effect of adding weight or picks a best rep range. [06] · [07] · [15] · [16] |
+| Could one day be weighted? | The 40 kg guide provides a usable layout for a weighted-strength goal. The rep-focused plan for 25 uses longer and shorter bodyweight work. Use that distinction when considering what an optional swap would displace. Neither source tests that swap for the app’s clean-rep goal. [12] · [15] |
+
+**Direct research check.** A 2017 conference abstract by Martin and Beckham compared 12 weeks of traditional, weighted, or eccentric-only pull-up training with a no-training control in adults. All three training groups improved their pull-up scores more than control. The study detected no difference in improvement between training groups. The weighted group used 10% of bodyweight as added load and had just seven participants. That was a study setting, and the abstract leaves the optimal load, rep standard and effect of replacing one day in an existing plan open. [Martin and Beckham, 2017](https://doi.org/10.1249/01.mss.0000519886.07028.de) · [Abstract text](https://www.researchgate.net/publication/318099148_Effects_Of_Different_Pull_Up_Training_Strategies_On_Pull_Up_Scores_3671_Board_118_June_3_9)
+
+**Recommendation for v1.4.** Keep the bodyweight schedule and describe weighted pull-ups in Learn as optional strength practice. The evidence gives little reason to replace an established bodyweight day for a stalled rep count, and the bodyweight plan is available without loading equipment. If a later version serves people already doing supervised weighted practice, a reversible opt-in for one named day would preserve the other bodyweight session. Keep the standard unweighted retest and derive bodyweight progression from bodyweight check-ins. Treat the swap as a product option with uncertain transfer to a higher clean-rep max.
+
 ## How the findings map to Pull Maxxing
 
 | Current clean max | Connection to the sources | App decision |
@@ -165,3 +192,8 @@ The app uses a four-week retest reminder and defines a clean pull-up as starting
 [12]: references/If%20I%20Wanted%2025%20Pull-Ups_%20This%20Is%20All%20I_d%20Do%20_1_.txt
 [13]: references/Pull%20Ups%20For%20Beginners%20-%20How%20To%20Get%20From%200%20to%205%20Pull%20Ups_.txt
 [14]: references/The%20number%20one%20pull%20up%20mistake%20I%20see%20_that%20costs%20people%20bar%20muscle%20ups%20too_.txt
+[15]: references/Step-by-Step%20Guide%20to%20a%2040%20kg%20Weighted%20Pull-Up.txt
+[16]: references/How%20You%20Can%20Achieve%20a%20194_%20Bodyweight%20Pull-Up%20_COMPLETE%20SYSTEM_.txt
+[17]: references/Do%20THIS%20%20Before%20You%20Add%20Weight.txt
+[18]: references/Weighted%20Calisthenics%20-%20DON_T%20DO%20THIS_.txt
+[19]: references/Training%20For%20Strength%20And%20Size_.txt

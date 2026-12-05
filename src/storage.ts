@@ -17,7 +17,7 @@ export type ReadResult =
 export type WriteResult = { ok: true } | { ok: false; message: string };
 export type DecodeResult = { status: "valid"; snapshot: Snapshot } | { status: "invalid"; message: string };
 
-/** Decode a v3 snapshot for storage or backup import. */
+/** Decode the only supported v4 snapshot for storage or backup import. */
 export function decodeSnapshotJSON(raw: string): DecodeResult {
   let value: unknown;
   try {
@@ -32,7 +32,11 @@ export function decodeSnapshotJSON(raw: string): DecodeResult {
 }
 
 export function makeSnapshot(progress: Progress, revision: number): Snapshot {
-  return SnapshotSchema.parse({ version: 3, revision, progress });
+  return SnapshotSchema.parse({ version: 4, revision, progress });
+}
+
+export function serializeSnapshot(snapshot: Snapshot): string {
+  return JSON.stringify(SnapshotSchema.parse(snapshot));
 }
 
 export function readSnapshot(storage: StorageLike): ReadResult {
@@ -46,12 +50,12 @@ export function readSnapshot(storage: StorageLike): ReadResult {
   const decoded = decodeSnapshotJSON(raw);
   return decoded.status === "valid"
     ? { status: "valid", snapshot: decoded.snapshot, raw }
-    : { status: "invalid", message: "Saved progress is in an unrecognized or damaged format. Retry or restore a backup to continue.", raw };
+    : { status: "invalid", message: "Saved progress can’t be opened. Clear progress to start a new plan.", raw };
 }
 
 export function writeSnapshot(storage: StorageLike, snapshot: Snapshot): WriteResult {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(SnapshotSchema.parse(snapshot)));
+    storage.setItem(STORAGE_KEY, serializeSnapshot(snapshot));
     return { ok: true };
   } catch {
     return { ok: false, message: "Progress could not be saved. Your work is available for this visit." };
@@ -128,7 +132,7 @@ export async function transactSnapshot(
       return { status: "stale", current: beforeWrite };
     }
     const written = writeSnapshot(storage, next);
-    return written.ok ? { status: "saved", snapshot: next, raw: JSON.stringify(next) } : { status: "write-failed", snapshot: next, message: written.message };
+    return written.ok ? { status: "saved", snapshot: next, raw: serializeSnapshot(next) } : { status: "write-failed", snapshot: next, message: written.message };
   };
 
   if (lockManager) {
@@ -155,7 +159,7 @@ export async function saveInitialProgress(
     const snapshot = makeSnapshot(progress, 1);
     const written = writeSnapshot(storage, snapshot);
     return written.ok
-      ? { status: "saved", snapshot, raw: JSON.stringify(snapshot) }
+      ? { status: "saved", snapshot, raw: serializeSnapshot(snapshot) }
       : { status: "write-failed", snapshot, message: written.message };
   };
   if (lockManager) {

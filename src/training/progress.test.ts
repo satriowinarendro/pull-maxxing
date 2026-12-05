@@ -1,288 +1,313 @@
 import { describe, expect, it } from "vitest";
-import type { Feedback, Progress, TrainingDay } from "./model";
-import { currentPrescription, DAY_MS, applyTrainingAction, createProgress } from "./progress";
+import type { Feedback, Progress, TrainingDay, WorkoutOutcome } from "./model";
+import { currentPrescription, DAY_MS, applyTrainingAction, createProgress, previewEasierOffer } from "./progress";
+import { retestContext } from "./retests";
 
 function open(progress: Progress, id: string, now: number): Progress {
   return applyTrainingAction(progress, { type: "OPEN_WORKOUT", id, now });
 }
 
-function complete(progress: Progress, feedback: Feedback, id: string, now: number): Progress {
+function outcome(kind: Feedback): WorkoutOutcome {
+  switch (kind) {
+    case "comfortable": return { kind, completion: "as-planned" };
+    case "about-right": return { kind, completion: "as-planned" };
+    case "difficult": return { kind, completion: "unspecified" };
+    case "modified": return { kind, completion: "unspecified", category: "something-else" };
+  }
+}
+
+function complete(progress: Progress, kind: Feedback, id: string, now: number): Progress {
   const workout = progress.activeWorkout;
   if (!workout) throw new Error("No active workout to complete");
   return applyTrainingAction(progress, {
     type: "CHECK_IN",
     workoutId: workout.id,
     day: workout.day,
-    feedback,
+    outcome: outcome(kind),
     now,
     historyId: `history-${id}`,
     offerId: `offer-${id}`,
+    expected: workout,
   });
 }
 
-function comfortableTwice(progress: Progress, day: TrainingDay, label: string, now: number): Progress {
-  let state = progress;
-  if (!state.activeWorkout) state = open(state, `${label}-one`, now);
-  state = complete(state, "comfortable", `${label}-one`, now);
-  if (state.activeDay !== day) state = applyTrainingAction(state, { type: "SWITCH_DAY", day, now });
-  state = open(state, `${label}-two`, now + 1);
-  state = complete(state, "comfortable", `${label}-two`, now + 1);
-  return state;
+function selectDay(progress: Progress, day: TrainingDay, now: number): Progress {
+  return progress.activeDay === day ? progress : applyTrainingAction(progress, { type: "SWITCH_DAY", day, now });
 }
 
-describe("saved workout progression", () => {
-  it("offers a repeatable lower-support setup after two smooth beginner descents", () => {
-    let progress = createProgress(0, 0, "smooth-one");
-    const smoothResult = [{ movement: "assisted" as const, negativeSeconds: [3, 3], negativeControl: [true, true] }];
-    const first = progress.activeWorkout!;
-    progress = applyTrainingAction(progress, {
-      type: "CHECK_IN", workoutId: first.id, day: first.day, feedback: "comfortable", now: 1,
-      historyId: "smooth-history-one", offerId: "smooth-offer-one", results: smoothResult,
+describe("v4 saved workout progression", () => {
+  it("records only the immutable displayed plan, target, test cycle, and support levels", () => {
+    const progress = createProgress(10, 100, "workout-A");
+    const workout = progress.activeWorkout!;
+    expect(workout).toMatchObject({ testedMax: 10, target: { kind: "milestone", reps: 15 }, testCycle: 0, assistanceLevel: 1, rowHeightLevel: 0 });
+    const saved = complete(progress, "about-right", "a", 200);
+    expect(saved.history[0]).toMatchObject({
+      kind: "workout",
+      day: "A",
+      testedMax: 10,
+      target: { kind: "milestone", reps: 15 },
+      testCycle: 0,
+      prescription: { day: "A", exercises: [{ movement: "strict", targets: [7, 5, 5] }] },
+      assistanceLevel: 1,
+      rowHeightLevel: 0,
+      outcome: { kind: "about-right", completion: "as-planned" },
     });
-    progress = open(progress, "smooth-two", 2);
-    const second = progress.activeWorkout!;
-    progress = applyTrainingAction(progress, {
-      type: "CHECK_IN", workoutId: second.id, day: second.day, feedback: "comfortable", now: 3,
-      historyId: "smooth-history-two", offerId: "smooth-offer-two", results: smoothResult,
-    });
-
-    const offer = progress.offers[0];
-    expect(offer?.kind).toBe("movement-choice");
-    if (offer?.kind !== "movement-choice") throw new Error("Expected movement choices");
-    expect(offer.choices).toContainEqual(expect.objectContaining({
-      kind: "assistance", movement: "assisted", direction: "less", targets: [5, 5],
-      sourceSetup: "Same stable foot support", reason: "progression",
-    }));
-    const choiceIds = offer.choices.map((choice) => choice.choiceId);
-    expect(new Set(choiceIds).size).toBe(choiceIds.length);
-    const descentChoice = offer.choices.find((choice) => choice.choiceId === "assistance:descent");
-    expect(descentChoice).toBeDefined();
-    const accepted = applyTrainingAction(progress, {
-      type: "ACCEPT_OFFER", offerId: offer.id, movement: "assisted", choiceKind: "assistance",
-      choiceId: "assistance:descent", setup: "Lower stable foot platform", now: 4,
-    });
-    expect(accepted.assistanceLevel).toBe(progress.assistanceLevel + 1);
-    expect(accepted.assistanceSetups.foot).toBe("Lower stable foot platform");
-    expect(accepted.prescriptions.solo?.exercises.find((exercise) => exercise.movement === "assisted")?.targets).toEqual([5, 5]);
+    expect(JSON.stringify(saved.history[0])).not.toMatch(/actualSets|elapsedSeconds|weighted|timedReps/);
+    expect(applyTrainingAction(saved, {
+      type: "CHECK_IN", workoutId: workout.id, day: workout.day, outcome: outcome("about-right"), now: 201,
+      historyId: "history-a", offerId: "offer-duplicate", expected: workout,
+    })).toBe(saved);
   });
 
-  it("offers more support after an uncontrolled beginner descent and excludes it from carryover", () => {
-    const progress = createProgress(0, 0, "uncontrolled");
-    const active = progress.activeWorkout!;
-    const checked = applyTrainingAction(progress, {
-      type: "CHECK_IN", workoutId: active.id, day: active.day, feedback: "comfortable", now: 1,
-      historyId: "uncontrolled-history", offerId: "uncontrolled-offer",
-      results: [{ movement: "assisted", negativeSeconds: [3, 1], negativeControl: [true, false] }],
-    });
-    expect(checked.comfortableStreaks.solo).toBe(0);
-    expect(checked.history[0]?.kind === "workout" && checked.history[0].completionConfirmed).toBe(true);
-    expect(checked.offers[0]).toMatchObject({ kind: "assistance", direction: "more", targets: [5, 5] });
-  });
-
-  it("offers one Day Solo increase after two comfortable completions and accepts it without changing the tested max", () => {
-    let progress = createProgress(7, 100, "first");
-    progress = complete(progress, "comfortable", "one", 100);
-    expect(progress.comfortableStreaks.solo).toBe(1);
-    expect(progress.offers).toHaveLength(0);
-    progress = open(progress, "second", 200);
-    progress = complete(progress, "comfortable", "two", 200);
-    const offer = progress.offers[0];
-    expect(offer?.kind).toBe("sets");
-    if (offer?.kind !== "sets") throw new Error("Expected a set progression");
-    expect(offer.prescription.exercises[0]?.targets).toEqual([3, 2, 2, 2, 2, 2]);
-    expect(progress.comfortableStreaks.solo).toBe(0);
-
-    progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: offer.id, now: 300 });
-    expect(progress.testedMax).toBe(7);
-    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([3, 2, 2, 2, 2, 2]);
-    expect(progress.offers).toHaveLength(0);
-  });
-
-  it("declining an offer preserves the current prescription", () => {
-    let progress = createProgress(7, 0, "first");
-    progress = complete(progress, "comfortable", "one", 1);
-    progress = open(progress, "second", 2);
-    progress = complete(progress, "comfortable", "two", 3);
-    const offer = progress.offers[0];
-    expect(offer).toBeDefined();
-    progress = applyTrainingAction(progress, { type: "DECLINE_OFFER", offerId: offer!.id });
-    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2, 2, 2]);
-    expect(progress.offers).toHaveLength(0);
-  });
-
-  it("stores only one history entry for a visible workout ID, including the exact sets", () => {
-    const progress = createProgress(10, 0, "workout-A");
-    const action = {
-      type: "CHECK_IN" as const,
-      workoutId: "workout-A",
-      day: "A" as const,
-      feedback: "about-right" as const,
-      now: 10,
-      historyId: "history-1",
-      offerId: "offer-1",
+  it("refreshes a stale pending workout and requires confirmation against the new snapshot", () => {
+    const progress = createProgress(7, 0, "pending");
+    const oldWorkout = progress.activeWorkout!;
+    progress.prescriptions.solo = {
+      day: "solo",
+      exercises: [{ movement: "strict", targets: [3, 2, 2, 2, 2, 2] }],
     };
-    const after = applyTrainingAction(progress, action);
-    expect(after.history).toHaveLength(1);
-    expect(after.history.find((entry) => entry.kind === "workout")?.exercises[0]?.sets).toEqual([7, 5, 5]);
-    expect(after.history.find((entry) => entry.kind === "workout")?.target).toEqual({ kind: "milestone", reps: 15 });
-    expect(after.confirmedHistoryId).toBe("history-1");
-    expect(applyTrainingAction(after, action)).toBe(after);
-  });
-
-  it("rejects a stale workout day or ID without mutating state", () => {
-    const progress = createProgress(10, 0, "workout-A");
     const stale = applyTrainingAction(progress, {
-      type: "CHECK_IN", workoutId: "old-id", day: "B", feedback: "comfortable", now: 1,
-      historyId: "history-old", offerId: "offer-old",
+      type: "CHECK_IN", workoutId: oldWorkout.id, day: oldWorkout.day, outcome: outcome("comfortable"), now: 1,
+      historyId: "history-stale", offerId: "offer-stale", expected: oldWorkout,
     });
-    expect(stale).toBe(progress);
+    expect(stale.history).toHaveLength(0);
+    expect(stale.activeWorkout?.displayedPrescription.exercises[0]?.targets).toEqual([3, 2, 2, 2, 2, 2]);
+
+    const refreshed = stale.activeWorkout!;
+    const saved = applyTrainingAction(stale, {
+      type: "CHECK_IN", workoutId: refreshed.id, day: refreshed.day, outcome: outcome("comfortable"), now: 2,
+      historyId: "history-fresh", offerId: "offer-fresh", expected: refreshed,
+    });
+    expect(saved.history).toHaveLength(1);
+    expect(saved.history[0]?.kind === "workout" && saved.history[0].prescription.exercises[0]?.targets).toEqual([3, 2, 2, 2, 2, 2]);
   });
 
-  it("switches an unlogged alternating workout without changing its ID", () => {
-    const progress = createProgress(10, 0, "workout-A");
-    const switched = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "B", now: 1 });
-    expect(switched.activeWorkout).toMatchObject({ id: "workout-A", day: "B", openedAt: 0, displayedPrescription: { day: "B" } });
-    expect(switched.history).toHaveLength(0);
+  it("keeps independent day offers when a user switches between A and B", () => {
+    let progress = createProgress(10, 0, "a1");
+    progress = complete(progress, "comfortable", "a-one", 1);
+    progress = selectDay(progress, "A", 2);
+    progress = open(progress, "a2", 3);
+    progress = complete(progress, "comfortable", "a-two", 4);
+    expect(progress.offers.filter((offer) => offer.kind !== "lighter-week").map((offer) => offer.day)).toContain("A");
+
+    progress = selectDay(progress, "B", 5);
+    progress = open(progress, "b1", 6);
+    progress = complete(progress, "comfortable", "b-one", 7);
+    progress = selectDay(progress, "B", 8);
+    progress = open(progress, "b2", 9);
+    progress = complete(progress, "comfortable", "b-two", 10);
+    expect(progress.offers.filter((offer) => offer.kind !== "lighter-week").map((offer) => offer.day).sort()).toEqual(["A", "B"]);
   });
 
-  it("offers the sixth Day B set after two comfortable check-ins", () => {
-    let progress = createProgress(10, 0, "day-a");
-    progress = complete(progress, "comfortable", "a", 1);
-    expect(progress.activeDay).toBe("B");
-    progress = open(progress, "day-b", 2);
-    progress = complete(progress, "comfortable", "b1", 3);
-    progress = open(progress, "day-b2", 4);
-    progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "B", now: 1 });
-    progress = complete(progress, "comfortable", "b2", 5);
-    expect(progress.offers).toHaveLength(1);
-    expect(progress.offers[0]).toMatchObject({ kind: "sets", day: "B", prescription: { exercises: [{ targets: [3, 3, 3, 3, 3, 1] }] } });
-    expect(progress.prescriptions.B?.exercises[0]?.targets).toEqual([3, 3, 3, 3, 3]);
-  });
-
-  it("offers a lighter week after two difficult completions across the alternating days", () => {
-    let progress = createProgress(10, 0, "day-a");
-    progress = complete(progress, "too-hard", "a", 10);
+  it("prioritizes one global lighter-week offer after two difficult reports", () => {
+    let progress = createProgress(10, 0, "a1");
+    progress = complete(progress, "difficult", "a-hard", 1);
     expect(progress.difficultStreak).toBe(1);
-    expect(progress.offers[0]?.kind).toBe("sets");
-    progress = open(progress, "day-b", 20);
-    progress = complete(progress, "too-hard", "b", 30);
+    expect(progress.offers[0]?.kind).not.toBe("lighter-week");
+    progress = open(progress, "b1", 2);
+    progress = complete(progress, "difficult", "b-hard", 3);
     expect(progress.difficultStreak).toBe(2);
     expect(progress.offers).toHaveLength(1);
     expect(progress.offers[0]?.kind).toBe("lighter-week");
   });
 
-  it("snapshots lighter sets, keeps one set, and restores normal work at the exclusive end", () => {
-    let progress = createProgress(10, 0, "day-a");
-    progress = complete(progress, "too-hard", "a", 10);
-    progress = open(progress, "day-b", 20);
-    progress = complete(progress, "too-hard", "b", 30);
+  it("records a lighter dose without advancing or consuming a pending harder setup", () => {
+    let progress = createProgress(10, 0, "a1");
+    progress = complete(progress, "difficult", "a-hard", 1);
+    progress = open(progress, "b1", 2);
+    progress = complete(progress, "difficult", "b-hard", 3);
+    progress.aboutRightStreaks.B = 2;
     const offer = progress.offers[0]!;
-    const startsAt = 1_000;
-    progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: offer.id, now: startsAt });
-    expect(progress.lighterWeekEndsAt).toBe(startsAt + 7 * DAY_MS);
-    expect(progress.offers).toHaveLength(0);
-    expect(currentPrescription(progress, startsAt)?.exercises[0]?.targets).toEqual([7, 5]);
-
-    progress = open(progress, "lighter-day", startsAt + 1);
-    progress = complete(progress, "about-right", "lighter", startsAt + 2);
-    const lighterEntry = progress.history.find((entry) => entry.kind === "workout");
-    expect(lighterEntry?.wasLighterWeek).toBe(true);
-    expect(lighterEntry?.exercises[0]?.sets).toEqual([7, 5]);
-
-    progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "A", now: 1 });
-    const atExpiry = progress.lighterWeekEndsAt!;
-    expect(currentPrescription(progress, atExpiry)?.exercises[0]?.targets).toEqual([7, 5, 5]);
-    progress = open(progress, "ordinary-day", atExpiry);
-    progress = complete(progress, "about-right", "ordinary", atExpiry);
-    expect(progress.lighterWeekEndsAt).toBeNull();
-    const ordinaryEntry = progress.history.find((entry) => entry.kind === "workout");
-    expect(ordinaryEntry?.wasLighterWeek).toBe(false);
-    expect(ordinaryEntry?.exercises[0]?.sets).toEqual([7, 5, 5]);
+    progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: offer.id, now: 100 });
+    expect(progress.aboutRightStreaks).toEqual({ solo: 0, A: 0, B: 0 });
+    expect(progress.lighterWeekEndsAt).toBe(100 + 7 * DAY_MS);
+    expect(currentPrescription(progress, 101)?.exercises[0]?.targets).toEqual([7, 5]);
+    progress = open(progress, "lighter-workout", 101);
+    progress = complete(progress, "about-right", "lighter", 102);
+    expect(progress.history[0]).toMatchObject({ wasLighterWeek: true, prescription: { exercises: [{ targets: [7, 5] }] } });
+    expect(progress.comfortableStreaks.B).toBe(0);
   });
 
-  it("keeps a global lighter-week suggestion exclusive while a logged workout is pending", () => {
+  it("shows tips only after a second comparable About right and resets that streak on Modified", () => {
     let progress = createProgress(7, 0, "one");
-    progress = complete(progress, "too-hard", "a", 1);
+    progress = complete(progress, "about-right", "one", 1);
+    expect(progress.history[0]).not.toHaveProperty("tipsEligible");
     progress = open(progress, "two", 2);
-    progress = complete(progress, "too-hard", "b", 3);
+    progress = complete(progress, "about-right", "two", 3);
+    expect(progress.history[0]).toMatchObject({ outcome: { kind: "about-right" }, tipsEligible: true });
     progress = open(progress, "three", 4);
-    progress = complete(progress, "comfortable", "c", 5);
-    expect(progress.offers).toHaveLength(1);
-    expect(progress.offers[0]?.kind).toBe("lighter-week");
+    progress = complete(progress, "about-right", "three", 5);
+    expect(progress.history[0]).toHaveProperty("tipsEligible", true);
+    progress = open(progress, "four", 6);
+    progress = complete(progress, "modified", "changed", 7);
+    expect(progress.aboutRightStreaks.solo).toBe(0);
+    expect(progress.history[0]).toMatchObject({ outcome: { kind: "modified", completion: "unspecified", category: "something-else" } });
   });
 
-  it("persists less-help direction after accepting assisted progression guidance", () => {
-    let progress = createProgress(0, 0, "one");
-    progress.prescriptions.solo!.exercises[0]!.targets = [8, 8];
-    progress = complete(progress, "comfortable", "a", 1);
-    progress = open(progress, "two", 2);
-    progress = complete(progress, "comfortable", "b", 3);
-    const offer = progress.offers[0];
-    expect(offer?.kind).toBe("movement-choice");
-    if (offer?.kind !== "movement-choice") throw new Error("Expected movement choices");
-    const assisted = offer.choices.find((choice) => choice.movement === "assisted");
-    expect(assisted?.kind).toBe("assistance");
-    progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: offer.id, now: 4, movement: "assisted", setup: "Foot support one rung lower" });
-    expect(progress.acceptedAssistance).toEqual({ method: "foot", direction: "less", targets: [5, 5], sourceSetup: "Same stable foot support", nextSetup: "Foot support one rung lower", acceptedAt: 4 });
-    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([5, 5]);
-    progress = applyTrainingAction(progress, { type: "DISMISS_ASSISTANCE" });
-    expect(progress.acceptedAssistance).toBeNull();
+  it("keeps About right streaks independent for alternating days", () => {
+    let progress = createProgress(10, 0, "a1");
+    progress = complete(progress, "about-right", "a-one", 1);
+    progress = open(progress, "b1", 2);
+    progress = complete(progress, "about-right", "b-one", 3);
+    expect(progress.aboutRightStreaks).toEqual({ solo: 0, A: 1, B: 1 });
+    progress = selectDay(progress, "A", 4);
+    progress = open(progress, "a2", 5);
+    progress = complete(progress, "about-right", "a-two", 6);
+    expect(progress.history[0]).toHaveProperty("tipsEligible", true);
+    expect(progress.aboutRightStreaks).toEqual({ solo: 0, A: 2, B: 1 });
+    progress = selectDay(progress, "B", 7);
+    progress = open(progress, "b2", 8);
+    progress = complete(progress, "about-right", "b-two", 9);
+    expect(progress.history[0]).toHaveProperty("tipsEligible", true);
+    expect(progress.aboutRightStreaks).toEqual({ solo: 0, A: 2, B: 2 });
   });
 
-  it("restores easier strict work one step at a time before adding sets", () => {
-    let progress = createProgress(5, 0, "one");
-    progress.prescriptions.solo!.exercises[0]!.targets = [1, 1, 1, 1];
-    progress = comfortableTwice(progress, "solo", "restore", 1);
-    expect(progress.offers[0]).toMatchObject({
-      kind: "sets",
-      prescription: { exercises: [{ movement: "strict", targets: [2, 1, 1, 1] }] },
+  it("attaches one cap notice per cycle and suppresses maintenance caps", () => {
+    let progress = createProgress(9, 0, "cap-one");
+    progress.prescriptions.solo = { day: "solo", exercises: [{ movement: "strict", targets: Array.from({ length: 8 }, () => 3) }] };
+    progress.activeWorkout = null;
+    progress = open(progress, "cap-one", 1);
+    progress = complete(progress, "comfortable", "cap-one", 2);
+    progress = open(progress, "cap-two", 3);
+    progress = complete(progress, "comfortable", "cap-two", 4);
+    expect(progress.history[0]).toHaveProperty("capNotice", true);
+
+    progress = open(progress, "cap-three", 5);
+    progress = complete(progress, "comfortable", "cap-three", 6);
+    progress = open(progress, "cap-four", 7);
+    progress = complete(progress, "comfortable", "cap-four", 8);
+    expect(progress.history[0]).not.toHaveProperty("capNotice");
+
+    progress = applyTrainingAction(progress, {
+      type: "RETEST", max: 9, now: 9, previewedAt: 9, workoutId: "same-cycle-reset", historyId: "cap-cycle-retest",
+      expectedRevision: 0, expectedContext: retestContext(progress),
     });
+    progress = open(progress, "cap-five", 10);
+    progress = complete(progress, "comfortable", "cap-five", 11);
+    progress = open(progress, "cap-six", 12);
+    progress = complete(progress, "comfortable", "cap-six", 13);
+    expect(progress.history[0]).toHaveProperty("capNotice", true);
+    expect(progress.history[0]).toMatchObject({ testCycle: 1, prescription: { exercises: [{ targets: [3, 3, 3, 3, 3, 3, 3, 3] }] } });
 
-    progress = createProgress(7, 0, "one");
-    progress.prescriptions.solo!.exercises[0]!.targets = [2, 3, 3, 3];
-    progress = comfortableTwice(progress, "solo", "restore-seven", 1);
-    expect(progress.offers[0]).toMatchObject({
-      kind: "sets",
-      prescription: { exercises: [{ movement: "strict", targets: [3, 3, 3, 3] }] },
+    let maintenance = createProgress(30, 0, "maintenance-one");
+    maintenance = complete(maintenance, "comfortable", "maint-one", 1);
+    maintenance = open(maintenance, "maintenance-two", 2);
+    maintenance = complete(maintenance, "comfortable", "maint-two", 3);
+    expect(maintenance.history[0]).not.toHaveProperty("capNotice");
+  });
+
+  it("shows the strict-specific cap after two comfortable reports while assisted work can progress", () => {
+    let progress = createProgress(3, 0, "strict-cap-one");
+    const capPlan = {
+      day: "solo" as const,
+      exercises: [
+        { movement: "strict" as const, targets: [2, 2, 2] },
+        { movement: "assisted" as const, targets: [5, 5] },
+      ],
+    };
+    progress = { ...progress, prescriptions: { ...progress.prescriptions, solo: capPlan }, activeWorkout: { ...progress.activeWorkout!, displayedPrescription: capPlan } };
+    progress = complete(progress, "comfortable", "strict-cap-one", 1);
+    progress = open(progress, "strict-cap-two", 2);
+    progress = complete(progress, "comfortable", "strict-cap-two", 3);
+    expect(progress.history[0]).toHaveProperty("capNotice", true);
+    expect(progress.offers.some((offer) => offer.kind !== "lighter-week" && offer.day === "solo"
+      && (offer.kind === "movement-choice" ? offer.choices.some((choice) => choice.movement === "assisted") : offer.movement === "assisted"))).toBe(true);
+  });
+
+  it("clamps a recovery target after a saved changed-support setup and rejects stale or expired previews", () => {
+    let progress = createProgress(0, 0, "setup-start");
+    progress = complete(progress, "difficult", "setup-difficult", 1);
+    const easier = progress.offers[0]!;
+    progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: easier.id, now: 2, setup: "More foot help" });
+    progress = open(progress, "setup-checkin", 3);
+    const workout = progress.activeWorkout!;
+    progress = applyTrainingAction(progress, {
+      type: "CHECK_IN",
+      workoutId: workout.id,
+      day: workout.day,
+      outcome: { kind: "modified", completion: "unspecified", category: "changed-support" },
+      now: 4,
+      historyId: "changed-support-event",
+      offerId: "unused-offer",
+      expected: workout,
     });
+    const sourceEventId = progress.confirmedHistoryId!;
+    const expectedContext = retestContext(progress);
+    const action = {
+      type: "APPLY_SETUP_CHANGE" as const,
+      movement: "assisted" as const,
+      method: "band" as const,
+      setup: "Same band and anchor",
+      expectedContext,
+      sourceEventId,
+      sourceDay: "solo" as const,
+      previewedAt: 5,
+      now: 6,
+    };
+    const updated = applyTrainingAction(progress, action);
+    expect(updated.assistance).toBe("band");
+    expect(updated.assistanceSetups.band).toBe("Same band and anchor");
+    expect(updated.recovery.solo[0]).toMatchObject({ assistanceMethod: "band", assistanceSetup: "Same band and anchor", assistanceLevel: 0 });
+    expect(updated.recovery.solo[0]?.prescription.exercises.find((exercise) => exercise.movement === "assisted")?.targets)
+      .toEqual(progress.prescriptions.solo?.exercises.find((exercise) => exercise.movement === "assisted")?.targets);
+    expect(applyTrainingAction(progress, { ...action, sourceEventId: "another-event" })).toBe(progress);
+    expect(applyTrainingAction(progress, { ...action, sourceDay: "A" })).toBe(progress);
+
+    const duringLighterWeek = { ...progress, lighterWeekEndsAt: 100 };
+    const expiredPreview = {
+      ...action,
+      expectedContext: retestContext(duringLighterWeek),
+      previewedAt: 99,
+      now: 101,
+    };
+    expect(applyTrainingAction(duringLighterWeek, expiredPreview)).toBe(duringLighterWeek);
   });
 
-  it("unchanged retesting preserves state while changed retesting rebuilds and opens the first workout", () => {
-    let progress = createProgress(7, 10, "active");
-    progress = complete(progress, "too-hard", "hard", 20);
-    const before = progress;
-    const same = applyTrainingAction(progress, { type: "RETEST", max: 7, now: 30, workoutId: "ignored", historyId: "retest-same" });
-    expect(same.prescriptions).toEqual(before.prescriptions);
-    expect(same.history.slice(1)).toEqual(before.history);
-    expect(same.history[0]).toMatchObject({ kind: "retest", previousMax: 7, newMax: 7, milestoneCrossed: null });
-    expect(same.offers).toEqual(before.offers);
-    expect(same.activeDay).toBe(before.activeDay);
-    expect(same.testedAt).toBe(30);
-    expect(applyTrainingAction(same, { type: "RETEST", max: 7, now: 30, workoutId: "ignored", historyId: "retest-same" })).toBe(same);
+  it("only applies an easier preview against the current day and rejects an active or expired lighter-week boundary", () => {
+    const progress = createProgress(7, 0, "easier-preview");
+    const offer = previewEasierOffer(progress, "solo", 10, "easier-preview-offer");
+    if (!offer || offer.kind === "lighter-week" || offer.kind === "movement-choice") throw new Error("Expected a bounded easier dose preview");
+    const action = { type: "APPLY_EASIER_PREVIEW" as const, offer, expectedContext: retestContext(progress), now: 11 };
+    const accepted = applyTrainingAction(progress, action);
+    expect(accepted.prescriptions.solo?.exercises[0]?.targets).not.toEqual(progress.prescriptions.solo?.exercises[0]?.targets);
+    expect(applyTrainingAction(progress, { ...action, offer: { ...offer!, day: "A" } })).toBe(progress);
 
-    const changed = applyTrainingAction(same, { type: "RETEST", max: 10, now: 40, workoutId: "new-A", historyId: "retest-up" });
-    expect(changed.activeWorkout?.id).toBe("new-A");
-    expect(changed.activeWorkout?.day).toBe("A");
-    expect(changed.confirmedHistoryId).toBeNull();
-    expect(changed.history.slice(2)).toEqual(before.history);
-    expect(changed.history[0]).toMatchObject({ kind: "retest", previousMax: 7, newMax: 10, milestoneCrossed: 10 });
-    expect(changed.prescriptions.A?.exercises[0]?.targets).toEqual([7, 5, 5]);
-    expect(changed.offers).toHaveLength(0);
-
-    const lower = applyTrainingAction(changed, { type: "RETEST", max: 4, now: 50, workoutId: "new-solo", historyId: "retest-down" });
-    expect(lower.history[0]).toMatchObject({ kind: "retest", previousMax: 10, newMax: 4, milestoneCrossed: null });
-    expect(lower.history.slice(1)).toEqual(changed.history);
+    const lighterWeek = { ...progress, lighterWeekEndsAt: 100 };
+    expect(previewEasierOffer(lighterWeek, "solo", 99, "blocked")).toBeNull();
+    const beforeExpiry = previewEasierOffer(progress, "solo", 99, "previewed-before-expiry");
+    if (!beforeExpiry || beforeExpiry.kind === "lighter-week" || beforeExpiry.kind === "movement-choice") throw new Error("Expected a preview before lighter week");
+    expect(applyTrainingAction(lighterWeek, { ...action, offer: beforeExpiry, expectedContext: retestContext(lighterWeek), now: 101 })).toBe(lighterWeek);
   });
 
-  it("defers a due retest by seven days", () => {
-    let progress = createProgress(7, 100);
-    progress = applyTrainingAction(progress, { type: "DEFER_RETEST", now: 200 });
-    expect(progress.retestDeferredUntil).toBe(200 + 7 * DAY_MS);
+  it("restores the exact pre-check-in state once and closes Undo after a later workout opens", () => {
+    const before = createProgress(7, 0, "one");
+    const checked = complete(before, "comfortable", "one", 1);
+    const eventId = checked.history[0]!.id;
+    expect(checked.undoReceipt?.eventId).toBe(eventId);
+    const undone = applyTrainingAction(checked, { type: "UNDO_CHECK_IN", eventId });
+    expect(undone.activeWorkout).toEqual(before.activeWorkout);
+    expect(undone.activeDay).toBe(before.activeDay);
+    expect(undone.history).toEqual(before.history);
+    expect(undone.undoReceipt).toBeNull();
+    expect(applyTrainingAction(undone, { type: "UNDO_CHECK_IN", eventId })).toBe(undone);
+
+    const resaved = complete(undone, "comfortable", "resave", 2);
+    const opened = open(resaved, "later", 3);
+    expect(opened.undoReceipt).toBeNull();
   });
 
-  it("records maintenance as the workout target once the max reaches 30", () => {
-    const progress = createProgress(30, 0, "maintenance-workout");
-    const checkedIn = complete(progress, "about-right", "maintenance", 10);
-    expect(checkedIn.history[0]).toMatchObject({ kind: "workout", target: { kind: "maintenance" } });
+  it("marks only workouts that use an edited setup as changed in the test cycle", () => {
+    let progress = createProgress(10, 0, "a");
+    progress = applyTrainingAction(progress, { type: "SET_ROW_SETUP", setup: "New row bar height" });
+    expect(progress.testCycleChanged).toEqual({ solo: false, A: false, B: false });
+    progress = applyTrainingAction(progress, { type: "SET_ASSISTANCE_SETUP", method: "foot", setup: "New foot support" });
+    expect(progress.testCycleChanged).toEqual({ solo: false, A: false, B: false });
+    progress = applyTrainingAction(progress, { type: "SET_ASSISTANCE", method: "band" });
+    expect(progress.testCycleChanged).toEqual({ solo: false, A: false, B: false });
+
+    progress = createProgress(0, 0, "solo");
+    progress = applyTrainingAction(progress, { type: "SET_ROW_SETUP", setup: "New row bar height" });
+    expect(progress.testCycleChanged).toEqual({ solo: true, A: false, B: false });
+    expect(progress.aboutRightStreaks.solo).toBe(0);
   });
 });

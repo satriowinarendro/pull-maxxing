@@ -6,7 +6,7 @@ function displayTime(seconds: number): string {
   return `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
 
-export function RestTimer({ startMinutes }: { startMinutes: number }) {
+export function RestTimer({ startMinutes, compact = false }: { startMinutes: number; compact?: boolean }) {
   const [deadline, setDeadline] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [announcement, setAnnouncement] = useState("");
@@ -54,10 +54,10 @@ export function RestTimer({ startMinutes }: { startMinutes: number }) {
   };
 
   return (
-    <section className="timer-panel" aria-label="Rest timer">
-      <p className="eyebrow">Rest timer</p>
+    <section className={compact ? "timer-panel timer-panel-compact" : "timer-panel"} aria-label="Rest timer">
+      {!compact && <p className="eyebrow">Rest timer</p>}
       {deadline === null ? (
-        <button className="button timer-start" type="button" onClick={start}>Start rest timer</button>
+        <button className="button timer-start" type="button" onClick={start}>{compact ? "Rest timer" : "Start rest timer"}</button>
       ) : (
         <>
           <p className="timer-readout" aria-label={`${Math.floor(remaining / 60)} minutes ${remaining % 60} seconds remaining`}>
