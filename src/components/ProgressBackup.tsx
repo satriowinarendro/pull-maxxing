@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import type { Snapshot, WorkoutEntry } from "../training/model";
 import { feedbackLabel } from "../training/labels";
-import { decodeSnapshotJSON } from "../storage";
+import { decodeSnapshotJSON, serializeSnapshot } from "../storage";
 import type { ProgressController } from "../useProgress";
 import { WorkoutExerciseSummary } from "./WorkoutExerciseSummary";
 import { workoutExerciseSummaries } from "../training/workoutSummary";
@@ -73,8 +73,11 @@ function BackupSummary({ label, snapshot, empty }: {
             {latest ? (
               <>
                 <p>{dateFormatter.format(latest.completedAt)}</p>
-                <p>Check-in <strong>{feedbackLabel[latest.feedback]}</strong></p>
-                {latest.exercises.length > 0 && (
+                <p>Check-in <strong>{feedbackLabel[latest.outcome.kind]}</strong></p>
+                <p>No exact reps recorded.</p>
+                {latest.prescription.exercises.some((exercise) => exercise.movement === "assisted") && latest.assistanceSetup && <p>Assistance setup: {latest.assistanceSetup}</p>}
+                {latest.prescription.exercises.some((exercise) => exercise.movement === "rows") && latest.rowSetup && <p>Row setup: {latest.rowSetup}</p>}
+                {latest.prescription.exercises.length > 0 && (
                   <ul>
                     {workoutExerciseSummaries(latest).map((exercise) => (
                       <li key={`${exercise.movement}`}>
@@ -93,7 +96,7 @@ function BackupSummary({ label, snapshot, empty }: {
 }
 
 function exportSnapshot(snapshot: Snapshot) {
-  const objectUrl = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" }));
+  const objectUrl = URL.createObjectURL(new Blob([JSON.stringify(JSON.parse(serializeSnapshot(snapshot)), null, 2)], { type: "application/json" }));
   const anchor = document.createElement("a");
   anchor.href = objectUrl;
   anchor.download = `pull-maxxing-progress-${dateStamp(new Date())}.json`;
@@ -176,7 +179,7 @@ export function ProgressBackup({ available, currentSnapshot, currentRaw, session
       setToast({ kind: "error", message: "Choose a backup of 5 MiB or less." });
       return;
     }
-    const expectedSessionSnapshot = sessionOnly && currentSnapshot ? JSON.stringify(currentSnapshot) : null;
+    const expectedSessionSnapshot = sessionOnly && currentSnapshot ? serializeSnapshot(currentSnapshot) : null;
     try {
       const decoded = decodeSnapshotJSON(await file.text());
       if (sequence !== readSequence.current) return;
@@ -298,7 +301,7 @@ export function ProgressBackup({ available, currentSnapshot, currentRaw, session
                     {!clearConfirmation ? (
                       <button className="button button-danger" type="button" disabled={pending} onClick={() => setClearConfirmation({
                         expectedRaw: currentRaw,
-                        expectedSessionSnapshot: sessionOnly ? JSON.stringify(currentSnapshot) : null,
+                        expectedSessionSnapshot: sessionOnly ? serializeSnapshot(currentSnapshot) : null,
                       })}>Clear all saved progress</button>
                     ) : (
                       <div className="clear-confirm" role="group" aria-labelledby="clear-progress-title" aria-describedby="clear-progress-copy">

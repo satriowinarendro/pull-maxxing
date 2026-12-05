@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { App } from "../App";
-import { WorkoutCheckIn } from "../components/WorkoutCheckIn";
 import { decodeSnapshotJSON, makeSnapshot, STORAGE_KEY } from "../storage";
-import { applyTrainingAction, createProgress, currentPrescription, DAY_MS } from "../training/progress";
+import { applyTrainingAction, createProgress, DAY_MS } from "../training/progress";
 
 const MAX_LABEL = "How many clean pull-ups can you do in one set?";
 
@@ -45,19 +44,22 @@ async function enterMax(user: ReturnType<typeof userEvent.setup>, max: number) {
   const input = await screen.findByLabelText(MAX_LABEL);
   await user.type(input, String(max));
   await user.click(screen.getByRole("button", { name: "Build my workout" }));
-  return screen.findByRole("heading", { name: "Today’s workout" });
+  return screen.findByRole("region", { name: "Workout check-in" });
 }
 
-async function saveCheckIn(user: ReturnType<typeof userEvent.setup>, feedback: "Comfortable" | "About right" | "Too hard") {
+async function saveCheckIn(user: ReturnType<typeof userEvent.setup>, feedback: "Comfortable" | "About right" | "Difficult") {
   await user.click(screen.getByRole("button", { name: new RegExp(`^${feedback}`) }));
-  await screen.findByText("Workout saved", { exact: true });
+  await screen.findByText("Check-in saved");
 }
 
 async function openDayBAfterCheckIn(user: ReturnType<typeof userEvent.setup>) {
+  const scheduledWorkout = screen.queryByRole("button", { name: /^Open Day [AB] workout$/ })
+    ?? screen.queryByRole("button", { name: "Repeat workout" });
+  if (scheduledWorkout) await user.click(scheduledWorkout);
+  await screen.findByRole("region", { name: "Workout check-in" });
   const dayB = screen.getByRole("button", { name: "Day B" });
   if (dayB.getAttribute("aria-pressed") !== "true") await user.click(dayB);
-  await user.click(await screen.findByRole("button", { name: "Open Day B workout" }));
-  return screen.findByRole("heading", { name: "Today’s workout" });
+  return screen.findByRole("region", { name: "Workout check-in" });
 }
 
 function savedSnapshot() {
@@ -68,8 +70,47 @@ function savedSnapshot() {
   return decoded.snapshot;
 }
 
+function strictCapProgress() {
+  const now = Date.now();
+  let progress = createProgress(3, now, "strict-cap");
+  const capPlan = {
+    day: "solo" as const,
+    exercises: [
+      { movement: "strict" as const, targets: [2, 2, 2] },
+      { movement: "assisted" as const, targets: [5, 5] },
+    ],
+  };
+  progress = {
+    ...progress,
+    prescriptions: { ...progress.prescriptions, solo: capPlan },
+    activeWorkout: null,
+  };
+
+  for (let index = 1; index <= 2; index += 1) {
+    progress = applyTrainingAction(progress, { type: "OPEN_WORKOUT", id: `strict-cap-workout-${index}`, now: now + index });
+    const workout = progress.activeWorkout;
+    if (!workout) throw new Error("Expected a strict-cap workout");
+    progress = applyTrainingAction(progress, {
+      type: "CHECK_IN",
+      workoutId: workout.id,
+      day: workout.day,
+      outcome: { kind: "comfortable", completion: "as-planned" },
+      now: now + index + 1,
+      historyId: `strict-cap-history-${index}`,
+      offerId: `strict-cap-offer-${index}`,
+      expected: workout,
+    });
+  }
+  if (progress.history[0]?.kind !== "workout" || progress.history[0].capNotice !== true) {
+    throw new Error("Expected the two check-ins to reach the strict-work cap");
+  }
+  return progress;
+}
+
 beforeEach(() => {
   setupDialogMethods();
+  vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
 });
@@ -77,28 +118,148 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
 describe("application training flows", () => {
-  it("builds a workout, saves partial and skipped actuals, and shows them in history", async () => {
+  it("saves a qualitative max-7 check-in with undo and lets the user save it again", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await enterMax(user, 7);
+
+    expect(screen.getByRole("heading", { name: "Strict pull-ups." })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Workout check-in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Comfortable/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /About right/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Difficult/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Changed today/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Log actual reps or other details/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/actual reps|elapsed seconds|weighted reps/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /About right/ }));
+    expect(await screen.findByText("Check-in saved")).toBeInTheDocument();
+    const first = savedSnapshot();
+    expect(first.progress.history[0]).toMatchObject({
+      kind: "workout",
+      testedMax: 7,
+      testCycle: 0,
+      prescription: { day: "solo", exercises: [{ movement: "strict", targets: [2, 2, 2, 2, 2, 2] }] },
+      outcome: { kind: "about-right", completion: "as-planned" },
+    });
+    expect(first.progress.history[0]).not.toHaveProperty("results");
+    expect(first.progress.undoReceipt?.eventId).toBe(first.progress.history[0]?.id);
+
+    await user.click(screen.getByRole("button", { name: "Undo check-in" }));
+    const undone = savedSnapshot();
+    expect(undone.progress.history).toHaveLength(0);
+    expect(undone.progress.activeWorkout).toMatchObject({ day: "solo", displayedPrescription: { exercises: [{ targets: [2, 2, 2, 2, 2, 2] }] } });
+
+    await user.click(screen.getByRole("button", { name: /Comfortable/ }));
+    await screen.findByText("Check-in saved");
+    expect(savedSnapshot().progress.history[0]).toMatchObject({ outcome: { kind: "comfortable", completion: "as-planned" } });
+  });
+
+  it("offers Form and rest tips after the second and third comparable About right sessions and can reopen them", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await enterMax(user, 7);
+
+    await saveCheckIn(user, "About right");
+    expect(screen.queryByRole("button", { name: "Form and rest tips" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Repeat workout" }));
+    await screen.findByRole("region", { name: "Workout check-in" });
+    await saveCheckIn(user, "About right");
+    const secondTips = screen.getByRole("button", { name: "Form and rest tips" });
+    await user.click(secondTips);
+    expect(await screen.findByRole("heading", { name: "What tends to end the set?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Grip/ }));
+    expect(await screen.findByRole("heading", { name: "Grip" })).toBeInTheDocument();
+    expect(screen.getByText(/If the bar feels slippery or painful to hold/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to workout" }));
+    expect(await screen.findByRole("heading", { name: "Ready for next time." })).toBeInTheDocument();
+    await waitFor(() => expect(secondTips).toHaveFocus());
+
+    await user.click(screen.getByRole("button", { name: "Repeat workout" }));
+    await screen.findByRole("region", { name: "Workout check-in" });
+    await saveCheckIn(user, "About right");
+    const thirdTips = screen.getByRole("button", { name: "Form and rest tips" });
+    await user.click(thirdTips);
+    expect(await screen.findByRole("heading", { name: "What tends to end the set?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Finishing the rep/ }));
+    expect(await screen.findByRole("heading", { name: "Finishing the rep" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to workout" }));
+    expect(await screen.findByRole("heading", { name: "Ready for next time." })).toBeInTheDocument();
+    await waitFor(() => expect(thirdTips).toHaveFocus());
+  });
+
+  it("returns from a cap-invited retest to the saved workout and its Plan a retest control", async () => {
+    seedProgress(strictCapProgress());
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "You’ve reached the top of strict work for now." })).toBeInTheDocument();
+    const retestButton = screen.getByRole("button", { name: "Plan a retest" });
+    await user.click(retestButton);
+    expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "← Progress" }));
+
+    expect(await screen.findByRole("heading", { name: "You’ve reached the top of strict work for now." })).toBeInTheDocument();
+    expect(retestButton).toHaveFocus();
+    expect(savedSnapshot().progress.history[0]).toMatchObject({ capNotice: true, testedMax: 3 });
+  });
+
+  it("saves a changed workout without numeric results and shows the category in history", async () => {
     const user = userEvent.setup();
     render(<App />);
     await enterMax(user, 10);
 
     expect(screen.getByText("7 / 5 / 5", { exact: true })).toBeInTheDocument();
-    await user.click(screen.getByText("Log actual reps or other details (optional)"));
-    await user.type(screen.getByLabelText("Set 1 actual reps"), "6");
-    await user.click(screen.getAllByLabelText("Skip this set")[1]!);
-    await saveCheckIn(user, "About right");
+    await user.click(screen.getByRole("button", { name: /Changed today/ }));
+    expect(await screen.findByRole("heading", { name: "A different kind of session." })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Today’s workout" })).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Did less"));
+    await user.click(screen.getByRole("button", { name: "Save changed session" }));
+    await screen.findByText("Check-in saved");
+    expect(screen.queryByLabelText(/actual reps|elapsed seconds|weighted reps/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Progress" }));
-    expect(await screen.findByRole("heading", { name: "Workout history" })).toBeInTheDocument();
-    const actuals = screen.getByRole("list", { name: "Strict pull-ups actual results" });
-    expect(actuals).toHaveTextContent("Set 1: 6 reps");
-    expect(actuals).toHaveTextContent("Set 2: skipped");
-    expect(actuals).toHaveTextContent("Set 3: 5 reps");
-    expect(savedSnapshot().progress.history[0]).toMatchObject({ kind: "workout", completionConfirmed: true });
+    const history = await screen.findByRole("region", { name: "Workout history" });
+    const historyRow = within(history).getByRole("listitem");
+    await user.click(within(historyRow).getByRole("heading", { name: /Day A$/ }));
+    expect(within(historyRow).getByText("Changed: Did less.")).toBeInTheDocument();
+    expect(savedSnapshot().progress.history[0]).toMatchObject({ kind: "workout", outcome: { kind: "modified", category: "did-less" } });
+    expect(savedSnapshot().progress.history[0]).not.toHaveProperty("results");
+  });
+
+  it("previews a changed-support setup and only updates it after explicit acceptance", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await enterMax(user, 0);
+    await user.click(screen.getByRole("button", { name: /Changed today/ }));
+    expect(await screen.findByRole("heading", { name: "A different kind of session." })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Changed support"));
+    await user.click(screen.getByRole("button", { name: "Save changed session" }));
+    await screen.findByText("Check-in saved");
+
+    const before = savedSnapshot().progress;
+    await user.click(screen.getByRole("button", { name: "Use this setup next time" }));
+    expect(await screen.findByRole("heading", { name: "Use a changed setup next time?" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Assistance method"), "band");
+    await user.click(screen.getByRole("button", { name: "Review setup" }));
+    expect(await screen.findByRole("heading", { name: "Review this setup." })).toBeInTheDocument();
+    expect(screen.getByText(/Strength plan stays:/)).toBeInTheDocument();
+    expect(savedSnapshot().progress.assistance).toBe(before.assistance);
+    expect(savedSnapshot().progress.prescriptions).toEqual(before.prescriptions);
+
+    await user.click(screen.getByRole("button", { name: "Use this setup next time" }));
+    expect(await screen.findByRole("heading", { name: "A different kind of session." })).toBeInTheDocument();
+    const after = savedSnapshot().progress;
+    expect(after.assistance).toBe("band");
+    expect(after.assistanceSetups.band).toBe("Same band and anchor point");
+    expect(after.prescriptions).toEqual(before.prescriptions);
+    expect(after.history[0]).toMatchObject({ outcome: { kind: "modified", category: "changed-support" } });
   });
 
   it("offers the suggested beginner path and accepts a distinct row choice", async () => {
@@ -106,21 +267,21 @@ describe("application training flows", () => {
     render(<App />);
     await enterMax(user, 0);
     await saveCheckIn(user, "Comfortable");
-    await user.click(screen.getByRole("button", { name: "Open workout" }));
+    await user.click(screen.getByRole("button", { name: "Repeat workout" }));
     await saveCheckIn(user, "Comfortable");
 
     const offer = await screen.findByRole("region", { name: "Choose a movement to progress" });
     expect(within(offer).getByText("Suggested starting choice")).toBeInTheDocument();
     await user.click(within(offer).getByRole("button", { name: /Try Inverted rows/ }));
-    await user.click(await screen.findByRole("button", { name: "Open workout" }));
-    expect(screen.getByRole("heading", { name: "Today’s workout" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Repeat workout" }));
+    expect(screen.getByRole("heading", { name: "Build your first rep." })).toBeInTheDocument();
     expect(screen.getByText("7 / 6", { exact: true })).toBeInTheDocument();
     expect(screen.getByText(/Current setup:/)).toBeInTheDocument();
     expect(savedSnapshot().progress.prescriptions.solo?.exercises.find((exercise) => exercise.movement === "rows")?.targets).toEqual([7, 6]);
 
     cleanup();
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Today’s workout" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Build your first rep." })).toBeInTheDocument();
     expect(await screen.findByText("7 / 6", { exact: true })).toBeInTheDocument();
     expect(screen.getByText(/Current setup:/)).toBeInTheDocument();
   });
@@ -130,7 +291,7 @@ describe("application training flows", () => {
     render(<App />);
     await enterMax(user, 10);
     await user.click(screen.getByRole("button", { name: "Day B" }));
-    await saveCheckIn(user, "Too hard");
+    await saveCheckIn(user, "Difficult");
     await user.click(await screen.findByRole("button", { name: "Try it" }));
     await openDayBAfterCheckIn(user);
     expect(screen.getByText("2 / 3 / 3 / 3 / 3", { exact: true })).toBeInTheDocument();
@@ -155,18 +316,49 @@ describe("application training flows", () => {
     render(<App />);
     await enterMax(user, 7);
     await user.click(screen.getByRole("link", { name: "Progress" }));
-    const max = await screen.findByLabelText("New clean pull-up max");
+    await user.click(await screen.findByRole("button", { name: "Plan a retest" }));
+    expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
+    const max = await screen.findByLabelText("Clean reps in one set");
     await user.clear(max);
     await user.type(max, "10");
-    await user.click(screen.getByRole("button", { name: "Preview retest plan" }));
-    expect(await screen.findByRole("heading", { name: "Review the new plan" })).toBeInTheDocument();
-    expect(screen.getByText(/Day A workout:/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Confirm retest" }));
+    await user.click(screen.getByRole("button", { name: "Preview my plan" }));
+    expect(await screen.findByRole("heading", { name: "New test: 10 clean reps." })).toBeInTheDocument();
+    expect(screen.getByText(/Day A:/)).toBeInTheDocument();
+    expect(screen.getByText(/Day B:/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save 10 clean reps" }));
 
-    expect(screen.getByText("10", { exact: true, selector: "p" })).toBeInTheDocument();
-    expect(screen.getByText(/7 → 10/)).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Training" }));
+    expect(screen.getByRole("heading", { name: "10 clean reps recorded." })).toBeInTheDocument();
+    expect(screen.getByText("7 → 10 clean pull-ups")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Workout history" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Workout" }));
     expect(await screen.findByText("7 / 5 / 5", { exact: true })).toBeInTheDocument();
+  });
+
+  it("previews an easier workout from on-demand fatigue help and keeps cancellation non-mutating", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await enterMax(user, 7);
+    const before = window.localStorage.getItem(STORAGE_KEY);
+
+    await user.click(screen.getByRole("button", { name: "Form and rest tips" }));
+    expect(await screen.findByRole("heading", { name: "What tends to end the set?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Overall fatigue/ }));
+    await user.click(await screen.findByRole("button", { name: "Preview an easier workout" }));
+    expect(await screen.findByRole("heading", { name: "Make this workout easier?" })).toBeInTheDocument();
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(before);
+
+    await user.click(screen.getByRole("button", { name: "Repeat current workout" }));
+    expect(await screen.findByRole("heading", { name: "Take more rest between sets." })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Back to workout/ }));
+    expect(await screen.findByRole("region", { name: "Workout check-in" })).toBeInTheDocument();
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(before);
+
+    await user.click(screen.getByRole("button", { name: "Form and rest tips" }));
+    await user.click(await screen.findByRole("button", { name: /Overall fatigue/ }));
+    await user.click(await screen.findByRole("button", { name: "Preview an easier workout" }));
+    await user.click(await screen.findByRole("button", { name: "Try it" }));
+    await screen.findByRole("region", { name: "Workout check-in" });
+    expect(savedSnapshot().progress.prescriptions.solo?.exercises[0]?.targets).toEqual([1, 2, 2, 2, 2, 2]);
   });
 
   it("routes a keyboard-activated form guide", async () => {
@@ -174,7 +366,11 @@ describe("application training flows", () => {
     render(<App />);
     await enterMax(user, 0);
 
-    const firstGuide = screen.getAllByRole("button", { name: "View form" })[0]!;
+    const savedScrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    const scrollTo = vi.mocked(window.scrollTo);
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 120 });
+
+    const firstGuide = screen.getByRole("button", { name: "Scapular pull-up form guide" });
     let reachedGuide = false;
     for (let index = 0; index < 40 && !reachedGuide; index += 1) {
       await user.tab();
@@ -183,7 +379,11 @@ describe("application training flows", () => {
     expect(reachedGuide).toBe(true);
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("heading", { name: "Move with control" })).toHaveFocus();
-    expect(screen.getByText("Assisted pull-ups · foot support")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Scapular pull-ups" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Back to workout/ }));
+    await waitFor(() => expect(firstGuide).toHaveFocus());
+    expect(scrollTo).toHaveBeenCalledWith({ top: 120, behavior: "auto" });
+    if (savedScrollY) Object.defineProperty(window, "scrollY", savedScrollY);
   });
 
   it("defers a due retest reminder by a week", async () => {
@@ -192,77 +392,14 @@ describe("application training flows", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("link", { name: "Progress" }));
-    expect(await screen.findByRole("heading", { name: "Ready to retest?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ready for a retest?" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remind me in a week" }));
-    expect(screen.getByRole("heading", { name: "Record a retest" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Next clean test" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remind me in a week" })).not.toBeInTheDocument();
     expect(savedSnapshot().progress.retestDeferredUntil).toBeGreaterThan(now);
   });
 
-  it("selects a timed Day B variation and returns to ordinary rest", async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await enterMax(user, 20);
-    await user.click(screen.getByRole("button", { name: "Day B" }));
-    await user.click(screen.getByText("Optional ways to train at a plateau"));
-    await user.click(screen.getByRole("button", { name: "Use timed short sets" }));
-    expect(screen.getByText("4 / 4 / 4 / 4 / 4 / 4 / 4 / 2", { exact: true })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Return to ordinary Day B with rest timer" }));
-    expect(screen.getAllByText("5 sets of 6", { exact: true })).not.toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Start rest timer" })).toBeInTheDocument();
-  });
-
-  it("logs timed skips and actual reps from the wall-clock check-in", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-11-30T12:00:00.000Z"));
-    const startedAt = Date.now();
-    let progress = createProgress(20, startedAt, "timed-workout");
-    progress = applyTrainingAction(progress, { type: "SWITCH_DAY", day: "B", now: startedAt });
-    progress = applyTrainingAction(progress, { type: "SET_VARIATION", variation: { kind: "timed", day: "B" } });
-    const prescription = currentPrescription(progress, startedAt);
-    expect(prescription?.exercises[0]?.targets).toEqual([4, 4, 4, 4, 4, 4, 4, 2]);
-    const onFeedback = vi.fn();
-    render(<WorkoutCheckIn
-      progress={progress}
-      workoutId="timed-workout"
-      day="B"
-      prescription={prescription!}
-      variation={progress.variation}
-      wasLighterWeek={false}
-      onFeedback={onFeedback}
-      onOpenGuide={vi.fn()}
-    />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Start timed session" }));
-    const advanceOneMinute = () => {
-      act(() => {
-        vi.setSystemTime(Date.now() + 60_000);
-        document.dispatchEvent(new Event("visibilitychange"));
-      });
-    };
-    advanceOneMinute();
-    expect(screen.getByText("Minute 2 of 8 · 4 reps", { exact: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Skip this minute" }));
-    advanceOneMinute();
-    expect(screen.getByText("Minute 3 of 8 · 4 reps", { exact: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Log actual reps or other details (optional)"));
-    fireEvent.change(screen.getByLabelText("Minute 3 reps"), { target: { value: "3" } });
-    advanceOneMinute();
-    expect(screen.getByText("Minute 4 of 8 · 4 reps", { exact: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Stop early · skip remaining minutes" }));
-    expect(screen.getByText(/Timed session stopped · 180 seconds recorded/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^About right/ }));
-    expect(onFeedback).toHaveBeenCalledTimes(1);
-    expect(onFeedback.mock.calls[0]?.[0]).toBe("about-right");
-    expect(onFeedback.mock.calls[0]?.[4]).toEqual([{
-      movement: "strict",
-      timedReps: [null, null, 3, null, null, null, null, null],
-      skippedIntervals: [2, 4, 5, 6, 7, 8],
-      elapsedSeconds: 180,
-    }]);
-  });
-
-  it("warns before clearing and restores a v3 backup", async () => {
+  it("warns before clearing and restores a v4 backup", async () => {
     const user = userEvent.setup();
     render(<App />);
     await enterMax(user, 10);
@@ -286,7 +423,7 @@ describe("application training flows", () => {
     await user.upload(screen.getByLabelText("Progress backup file"), new File([backup!], "progress.json", { type: "application/json" }));
     expect(await screen.findByRole("heading", { name: "Review backup" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Restore progress" }));
-    expect(await screen.findByRole("heading", { name: "Your progress" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ready for next time." })).toBeInTheDocument();
     expect(savedSnapshot().progress.history).toHaveLength(1);
   });
 
@@ -306,5 +443,35 @@ describe("application training flows", () => {
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("changed in another tab"));
     expect(savedSnapshot().progress.testedMax).toBe(9);
+  });
+
+  it("requires a fresh clear confirmation when unreadable data changes in another tab", async () => {
+    const user = userEvent.setup();
+    const unreadableA = JSON.stringify({ version: 3, revision: 1, progress: {} });
+    const unreadableB = JSON.stringify({ version: 3, revision: 2, progress: { replaced: true } });
+    window.localStorage.setItem(STORAGE_KEY, unreadableA);
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Saved data needs attention" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear saved data" }));
+    expect(screen.getByRole("group", { name: "Clear unreadable saved data?" })).toBeInTheDocument();
+
+    act(() => {
+      window.localStorage.setItem(STORAGE_KEY, unreadableB);
+      window.dispatchEvent(new StorageEvent("storage", {
+        key: STORAGE_KEY,
+        oldValue: unreadableA,
+        newValue: unreadableB,
+        storageArea: window.localStorage,
+      }));
+    });
+
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Clear unreadable saved data?" })).not.toBeInTheDocument());
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(unreadableB);
+
+    await user.click(screen.getByRole("button", { name: "Clear saved data" }));
+    await user.click(screen.getByRole("button", { name: "Confirm and clear saved data" }));
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(await screen.findByLabelText(MAX_LABEL)).toBeInTheDocument();
   });
 });

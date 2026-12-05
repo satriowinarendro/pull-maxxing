@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { WorkoutEntry } from "./training/model";
 import { applyTrainingAction, createProgress } from "./training/progress";
 import {
   clearSnapshotIfUnchanged,
@@ -7,6 +8,7 @@ import {
   readSnapshot,
   restoreSnapshot,
   saveInitialProgress,
+  serializeSnapshot,
   STORAGE_KEY,
   transactSnapshot,
   writeSnapshot,
@@ -40,9 +42,14 @@ describe("versioned local storage", () => {
     const storage = new MemoryStorage();
     expect(readSnapshot(storage)).toEqual({ status: "missing", raw: null });
     storage.value = JSON.stringify(makeSnapshot(createProgress(7, 10), 4));
-    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 3, revision: 4 } });
+    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 4, revision: 4 } });
     storage.value = "{";
     expect(readSnapshot(storage).status).toBe("invalid");
+    storage.value = JSON.stringify({ ...makeSnapshot(createProgress(7, 10), 4), version: 3 });
+    expect(readSnapshot(storage)).toMatchObject({
+      status: "invalid",
+      message: "Saved progress can’t be opened. Clear progress to start a new plan.",
+    });
     storage.value = JSON.stringify({ version: 2, revision: 1, progress: {} });
     expect(readSnapshot(storage).status).toBe("invalid");
     storage.failRead = true;
@@ -115,86 +122,75 @@ describe("versioned local storage", () => {
     const expectedRaw = storage.value;
     const imported = makeSnapshot(createProgress(12, 20), 900);
     const result = await restoreSnapshot(storage, imported, expectedRaw);
-    expect(result).toMatchObject({ status: "restored", snapshot: { version: 3, revision: 6, progress: { testedMax: 12 } } });
+    expect(result).toMatchObject({ status: "restored", snapshot: { version: 4, revision: 6, progress: { testedMax: 12 } } });
   });
 
-  it("round-trips a v3 recovery, active variation, partial sets, and measured units", () => {
-    const progress = createProgress(20, 10, "timed-active");
-    const timed = { kind: "timed" as const, day: "B" as const };
-    progress.activeDay = "B";
-    progress.variation = timed;
-    progress.prescriptions.B = { day: "B", exercises: [{ movement: "strict", targets: [6, 6, 6] }] };
-    progress.activeWorkout = {
-      id: "timed-active",
-      day: "B",
-      openedAt: 20,
-      displayedPrescription: { day: "B", exercises: [{ movement: "strict", targets: [4, 4, 4] }] },
+  it("round-trips qualitative v4 history without retaining numeric actuals", () => {
+    const progress = createProgress(7, 10, "active-workout");
+    const prescription = { day: "solo" as const, exercises: [{ movement: "strict" as const, targets: [2, 2, 2, 2, 2, 2] }] };
+    const entry: WorkoutEntry = {
+      kind: "workout",
+      id: "checkin-one",
+      workoutId: "workout-one",
+      completedAt: 30,
+      day: "solo",
+      testedMax: 7,
+      target: { kind: "milestone", reps: 10 },
+      prescription,
+      testCycle: 0,
+      outcome: { kind: "comfortable", completion: "as-planned" },
       wasLighterWeek: false,
-      displayedVariation: timed,
-      assistanceMethod: progress.assistance,
-      assistanceSetup: progress.assistanceSetups[progress.assistance],
-      rowSetup: progress.rowSetup,
+      assistanceLevel: 1,
+      rowHeightLevel: 0,
+      assistanceMethod: "foot",
+      assistanceSetup: "Same stable foot support",
+      rowSetup: "Same safely secured bar height",
+      tipsEligible: true,
     };
-    progress.recovery.B = [{
-      prescription: { day: "B", exercises: [{ movement: "strict", targets: [6, 6, 6, 6] }] },
-      assistanceLevel: progress.assistanceLevel,
-      rowHeightLevel: progress.rowHeightLevel,
-      assistanceMethod: progress.assistance,
-      assistanceSetup: progress.assistanceSetups[progress.assistance],
-      rowSetup: progress.rowSetup,
-      variation: null,
-    }];
-    progress.history = [
-      {
-        kind: "workout",
-        id: "timed-history",
-        workoutId: "timed-workout",
-        completedAt: 30,
-        day: "B",
-        feedback: "about-right",
-        exercises: [{ movement: "strict", sets: [4, 4, 4] }],
-        wasLighterWeek: false,
-        target: { kind: "milestone", reps: 30 },
-        completionConfirmed: true,
-        assistanceMethod: "foot",
-        assistanceSetup: "Stable step",
-        rowSetup: "Bar at chest height",
-        results: [{ movement: "strict", timedReps: [4, 3, 0], elapsedSeconds: 120, skippedIntervals: [2] }],
-        variation: timed,
-      },
-      {
-        kind: "workout",
-        id: "weighted-history",
-        workoutId: "weighted-workout",
-        completedAt: 31,
-        day: "A",
-        feedback: "about-right",
-        exercises: [{ movement: "strict", sets: [14, 10, 10] }],
-        wasLighterWeek: false,
-        target: { kind: "milestone", reps: 30 },
-        completionConfirmed: true,
-        results: [{
-          movement: "strict",
-          actualSets: [{ reps: 12, skipped: false }, { reps: 0, skipped: true }, { reps: 10, skipped: false }],
-          weighted: { load: 2.5, unit: "lb", reps: 2, completed: true },
-        }],
-        variation: { kind: "weighted", day: "A", load: 2.5, unit: "lb", previouslyPracticed: true, equipmentReady: true, coachSupervised: true },
-      },
-    ];
-
-    const raw = JSON.stringify(makeSnapshot(progress, 7));
+    progress.history = [entry];
+    const raw = serializeSnapshot(makeSnapshot(progress, 7));
     const restored = decodeSnapshotJSON(raw);
     expect(restored.status).toBe("valid");
-    if (restored.status !== "valid") throw new Error("Expected the v3 snapshot to decode");
+    if (restored.status !== "valid") throw new Error("Expected the v4 snapshot to decode");
     expect(restored.snapshot.revision).toBe(7);
-    expect(restored.snapshot.progress.activeWorkout?.displayedVariation).toEqual(timed);
-    expect(restored.snapshot.progress.recovery.B[0]?.prescription.exercises[0]?.targets).toEqual([6, 6, 6, 6]);
     expect(restored.snapshot.progress.history[0]).toMatchObject({
-      results: [{ timedReps: [4, 3, 0], elapsedSeconds: 120, skippedIntervals: [2] }],
+      outcome: { kind: "comfortable", completion: "as-planned" },
+      prescription,
+      testCycle: 0,
+      tipsEligible: true,
     });
-    expect(restored.snapshot.progress.history[1]).toMatchObject({
-      results: [{ actualSets: [{ reps: 12 }, { reps: 0, skipped: true }, { reps: 10 }], weighted: { load: 2.5, unit: "lb", reps: 2 } }],
-    });
+    expect(restored.snapshot.progress.history[0]).not.toHaveProperty("results");
+    expect(raw).not.toContain("actualSets");
+  });
+
+  it("rejects a v4 history event with legacy numeric result fields", () => {
+    const progress = createProgress(7, 10, "active-workout");
+    const event: WorkoutEntry = {
+      kind: "workout",
+      id: "checkin-one",
+      workoutId: "workout-one",
+      completedAt: 30,
+      day: "solo",
+      testedMax: 7,
+      target: { kind: "milestone", reps: 10 },
+      prescription: { day: "solo", exercises: [{ movement: "strict", targets: [2, 2, 2, 2, 2, 2] }] },
+      testCycle: 0,
+      outcome: { kind: "comfortable", completion: "as-planned" },
+      wasLighterWeek: false,
+      assistanceLevel: 1,
+      rowHeightLevel: 0,
+      assistanceMethod: "foot",
+      assistanceSetup: "Same stable foot support",
+      rowSetup: "Same safely secured bar height",
+    };
+    progress.history = [event];
+    const value = JSON.parse(serializeSnapshot(makeSnapshot(progress, 7))) as {
+      version: number;
+      revision: number;
+      progress: { history: Array<Record<string, unknown>> };
+    };
+    value.progress.history[0]!["results"] = [{ movement: "strict", actualSets: [{ reps: 2 }] }];
+    expect(decodeSnapshotJSON(JSON.stringify(value)).status).toBe("invalid");
   });
 
   it("clears a valid save only when the confirmed raw value is still current", async () => {

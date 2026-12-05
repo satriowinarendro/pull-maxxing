@@ -1,6 +1,6 @@
 import type { HistoryEntry, Progress, Prescription, RetestEntry, TrainingDay } from "./model";
 import { initialDay, initialPrescriptions, MILESTONE_SEQUENCE, SHORT_SET_SEQUENCE, formatTargets, lighterPrescription, nextEasierOffer } from "./program";
-import { isComparableToCurrentPlan, isComparableWorkout, isFullConfirmedWorkout } from "./results";
+import { isComparableToCurrentPlan, isComparableWorkout } from "./results";
 import { createProgress } from "./initialProgress";
 
 type ComparableDose = NonNullable<Progress["lastComparableDoses"]["solo"]>;
@@ -10,9 +10,74 @@ export interface RetestTransition {
   progress: Progress;
   outcome: RetestOutcome;
   summary: string;
+  prompt?: RetestEntry["prompt"];
+}
+
+/** The small, non-persisted slice of state that a retest preview depends on. */
+export interface RetestContext {
+  testedMax: number;
+  testedAt: number;
+  testCycle: number;
+  activeDay: TrainingDay;
+  lighterWeekEndsAt: number | null;
+  prescriptions: Progress["prescriptions"];
+  assistance: Progress["assistance"];
+  assistanceLevel: number;
+  rowHeightLevel: number;
+  assistanceSetups: Progress["assistanceSetups"];
+  rowSetup: string;
+  activeWorkout: Progress["activeWorkout"];
+  offers: Progress["offers"];
+  acceptedAssistance: Progress["acceptedAssistance"];
+  recovery: Progress["recovery"];
+  lastComparableDoses: Progress["lastComparableDoses"];
+  acceptedHarderSetups: Progress["acceptedHarderSetups"];
+  testCycleDays: Progress["testCycleDays"];
+  testCycleChanged: Progress["testCycleChanged"];
+  comfortableStreaks: Progress["comfortableStreaks"];
+  aboutRightStreaks: Progress["aboutRightStreaks"];
+  ceilingStreaks: Progress["ceilingStreaks"];
+  difficultStreak: number;
+  historyLength: number;
+  historyHeadId: string | null;
+}
+
+export function retestContext(progress: Progress): RetestContext {
+  return {
+    testedMax: progress.testedMax,
+    testedAt: progress.testedAt,
+    testCycle: progress.testCycle,
+    activeDay: progress.activeDay,
+    lighterWeekEndsAt: progress.lighterWeekEndsAt,
+    prescriptions: progress.prescriptions,
+    assistance: progress.assistance,
+    assistanceLevel: progress.assistanceLevel,
+    rowHeightLevel: progress.rowHeightLevel,
+    assistanceSetups: progress.assistanceSetups,
+    rowSetup: progress.rowSetup,
+    activeWorkout: progress.activeWorkout,
+    offers: progress.offers,
+    acceptedAssistance: progress.acceptedAssistance,
+    recovery: progress.recovery,
+    lastComparableDoses: progress.lastComparableDoses,
+    acceptedHarderSetups: progress.acceptedHarderSetups,
+    testCycleDays: progress.testCycleDays,
+    testCycleChanged: progress.testCycleChanged,
+    comfortableStreaks: progress.comfortableStreaks,
+    aboutRightStreaks: progress.aboutRightStreaks,
+    ceilingStreaks: progress.ceilingStreaks,
+    difficultStreak: progress.difficultStreak,
+    historyLength: progress.history.length,
+    historyHeadId: progress.history[0]?.id ?? null,
+  };
+}
+
+export function matchesRetestContext(progress: Progress, expected: RetestContext): boolean {
+  return JSON.stringify(retestContext(progress)) === JSON.stringify(expected);
 }
 
 export interface RetestPreview {
+  expectedContext: RetestContext;
   baseTestedMax: number;
   baseTestedAt: number;
   baseRevision: number;
@@ -26,7 +91,7 @@ export interface RetestPreview {
   displayedPrescription: Prescription | null;
   lighterWeekEndsAt: number | null;
   wasLighterWeek: boolean;
-  variationEnds: boolean;
+  prompt?: RetestEntry["prompt"];
 }
 
 function total(targets: readonly number[]): number {
@@ -64,39 +129,59 @@ function sameStructure(left: Prescription | null | undefined, right: Prescriptio
     && left.exercises.every((exercise, index) => right.exercises[index]?.movement === exercise.movement));
 }
 
-function prescriptionFromEntry(entry: Extract<HistoryEntry, { kind: "workout" }>): Prescription {
+type WorkoutHistoryEntry = Extract<HistoryEntry, { kind: "workout" }>;
+
+function workoutsSinceRetest(progress: Progress): WorkoutHistoryEntry[] {
+  const lastRetestIndex = progress.history.findIndex((entry) => entry.kind === "retest");
+  const sinceRetest = lastRetestIndex < 0 ? progress.history : progress.history.slice(0, lastRetestIndex);
+  return sinceRetest.filter((entry): entry is WorkoutHistoryEntry => entry.kind === "workout" && entry.testCycle === progress.testCycle);
+}
+
+function sameRelevantSetup(left: WorkoutHistoryEntry | ComparableDose, right: WorkoutHistoryEntry | ComparableDose): boolean {
+  const leftPrescription = left.prescription;
+  const rightPrescription = right.prescription;
+  const leftAssisted = leftPrescription.exercises.some((exercise) => exercise.movement === "assisted");
+  const rightAssisted = rightPrescription.exercises.some((exercise) => exercise.movement === "assisted");
+  if (leftAssisted !== rightAssisted) return false;
+  if (leftAssisted
+    && (left.assistanceMethod !== right.assistanceMethod || left.assistanceSetup !== right.assistanceSetup
+      || left.assistanceLevel !== right.assistanceLevel)) return false;
+  const leftRows = leftPrescription.exercises.some((exercise) => exercise.movement === "rows");
+  const rightRows = rightPrescription.exercises.some((exercise) => exercise.movement === "rows");
+  if (leftRows !== rightRows) return false;
+  if (leftRows
+    && (left.rowSetup !== right.rowSetup || left.rowHeightLevel !== right.rowHeightLevel)) return false;
+  return true;
+}
+
+function doseFromEntry(progress: Progress, entry: WorkoutHistoryEntry): ComparableDose {
   return {
-    day: entry.day,
-    exercises: entry.exercises.map(({ movement, sets }) => ({ movement, targets: [...sets] })),
+    prescription: entry.prescription,
+    feedback: entry.outcome.kind === "about-right" ? "about-right" : "comfortable",
+    completedAt: entry.completedAt,
+    assistanceMethod: entry.assistanceMethod ?? progress.assistance,
+    assistanceSetup: entry.assistanceSetup ?? progress.assistanceSetups[progress.assistance],
+    rowSetup: entry.rowSetup ?? progress.rowSetup,
+    assistanceLevel: entry.assistanceLevel,
+    rowHeightLevel: entry.rowHeightLevel,
   };
 }
 
 function latestComparableDose(progress: Progress, day: TrainingDay): ComparableDose | null {
-  const lastRetestIndex = progress.history.findIndex((entry) => entry.kind === "retest");
-  const sinceRetest = lastRetestIndex < 0 ? progress.history : progress.history.slice(0, lastRetestIndex);
-  for (const entry of sinceRetest) {
-    if (entry.kind === "workout" && entry.day === day && isComparableWorkout(entry, progress)
-      && isComparableToCurrentPlan(entry, progress)) {
-      return {
-        prescription: prescriptionFromEntry(entry),
-        feedback: entry.feedback as "comfortable" | "about-right",
-        completedAt: entry.completedAt,
-        assistanceMethod: entry.assistanceMethod ?? progress.assistance,
-        assistanceSetup: entry.assistanceSetup ?? progress.assistanceSetups[progress.assistance],
-        rowSetup: entry.rowSetup ?? progress.rowSetup,
-      };
+  for (const entry of workoutsSinceRetest(progress)) {
+    if (entry.day === day && isComparableWorkout(entry) && isComparableToCurrentPlan(entry, progress)) {
+      return doseFromEntry(progress, entry);
     }
   }
   const fallback = progress.lastComparableDoses[day];
   const current = progress.prescriptions[day];
   if (!fallback || !current || fallback.prescription.exercises.length !== current.exercises.length
-    || !fallback.prescription.exercises.every((exercise, index) => {
-      const target = current.exercises[index];
-      return target?.movement === exercise.movement;
-    })) return null;
+    || !fallback.prescription.exercises.every((exercise, index) => current.exercises[index]?.movement === exercise.movement)) return null;
   if (current.exercises.some((exercise) => exercise.movement === "assisted")
-    && (fallback.assistanceMethod !== progress.assistance || fallback.assistanceSetup !== progress.assistanceSetups[progress.assistance])) return null;
-  if (current.exercises.some((exercise) => exercise.movement === "rows") && fallback.rowSetup !== progress.rowSetup) return null;
+    && (fallback.assistanceMethod !== progress.assistance || fallback.assistanceSetup !== progress.assistanceSetups[progress.assistance]
+      || fallback.assistanceLevel !== progress.assistanceLevel)) return null;
+  if (current.exercises.some((exercise) => exercise.movement === "rows")
+    && (fallback.rowSetup !== progress.rowSetup || fallback.rowHeightLevel !== progress.rowHeightLevel)) return null;
   return fallback;
 }
 
@@ -121,6 +206,120 @@ function retainDosesWithinPlan(
     if (!fits) retained[day] = null;
   }
   return retained;
+}
+
+function sameCycleBaseline(entry: WorkoutHistoryEntry, progress: Progress): boolean {
+  const baseline = progress.testCycleDays[entry.day];
+  const plan = baseline.prescription;
+  if (!plan || progress.testCycleChanged[entry.day] || entry.testCycle !== progress.testCycle
+    || !isComparableWorkout(entry) || !samePrescription(entry.prescription, plan)) return false;
+  if (plan.exercises.some((exercise) => exercise.movement === "assisted")
+    && (entry.assistanceMethod !== baseline.assistanceMethod || entry.assistanceSetup !== baseline.assistanceSetup
+      || entry.assistanceLevel !== baseline.assistanceLevel)) return false;
+  if (plan.exercises.some((exercise) => exercise.movement === "rows")
+    && (entry.rowSetup !== baseline.rowSetup || entry.rowHeightLevel !== baseline.rowHeightLevel)) return false;
+  return true;
+}
+
+function doseHasMoreWork(before: Prescription, after: Prescription): boolean {
+  if (!sameStructure(before, after)) return false;
+  let more = false;
+  for (const [index, prior] of before.exercises.entries()) {
+    const next = after.exercises[index];
+    if (!next || next.targets.length < prior.targets.length) return false;
+    for (const [targetIndex, reps] of prior.targets.entries()) {
+      const newReps = next.targets[targetIndex];
+      if (newReps === undefined || newReps < reps) return false;
+      if (newReps > reps) more = true;
+    }
+    if (next.targets.slice(prior.targets.length).some((reps) => reps > 0)) more = true;
+  }
+  return more;
+}
+
+function completedDoseEvidence(progress: Progress): Extract<NonNullable<RetestEntry["prompt"]>, { kind: "repeatable-work" }> | null {
+  const entries = workoutsSinceRetest(progress);
+  for (let index = 0; index < entries.length; index += 1) {
+    const after = entries[index]!;
+    if (!isComparableWorkout(after) || !isComparableToCurrentPlan(after, progress)) continue;
+    const setupProof = after.acceptedHarderSetup;
+    if (setupProof && samePrescription(after.prescription, setupProof.entryPrescription)) {
+      const isStillCurrent = setupProof.movement === "assisted"
+        ? progress.prescriptions[after.day]?.exercises.some((exercise) => exercise.movement === "assisted") === true
+          && progress.assistance === setupProof.newMethod
+          && progress.assistanceSetups[progress.assistance] === setupProof.newSetup
+          && progress.assistanceLevel === setupProof.newLevel
+        : progress.prescriptions[after.day]?.exercises.some((exercise) => exercise.movement === "rows") === true
+          && progress.rowSetup === setupProof.newSetup
+          && progress.rowHeightLevel === setupProof.newLevel;
+      if (isStillCurrent) {
+        return {
+          kind: "repeatable-work",
+          day: after.day,
+          before: setupProof.previousPrescription,
+          after: after.prescription,
+          evidence: {
+            kind: "accepted-harder-setup",
+            movement: setupProof.movement,
+            previousSetup: setupProof.previousSetup,
+            newSetup: setupProof.newSetup,
+            previousLevel: setupProof.previousLevel,
+            newLevel: setupProof.newLevel,
+          },
+        };
+      }
+    }
+    const earlier = entries.slice(index + 1).find((candidate) => candidate.day === after.day
+      && isComparableWorkout(candidate) && sameRelevantSetup(candidate, after));
+    const baseline = progress.testCycleDays[after.day].completedDose;
+    const before = earlier ?? (baseline && sameRelevantSetup(baseline, after) ? baseline : null);
+    if (before && doseHasMoreWork(before.prescription, after.prescription)) {
+      return {
+        kind: "repeatable-work",
+        day: after.day,
+        before: before.prescription,
+        after: after.prescription,
+        evidence: { kind: "completed-dose-step" },
+      };
+    }
+  }
+  return null;
+}
+
+function unchangedWorkoutEvidence(progress: Progress, now: number): boolean {
+  const currentCycleEntries = workoutsSinceRetest(progress);
+  if (progress.testedMax >= 30 || progress.testCycleChanged.solo || progress.testCycleChanged.A || progress.testCycleChanged.B
+    || progress.recovery.solo.length > 0 || progress.recovery.A.length > 0 || progress.recovery.B.length > 0
+    || progress.offers.length > 0 || (progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt)
+    || currentCycleEntries.some((entry) => entry.capNotice === true)) return false;
+  const entries = workoutsSinceRetest(progress).filter((entry) => sameCycleBaseline(entry, progress));
+  if (entries.length < 4) return false;
+  const scheduledDays = (["solo", "A", "B"] as const).filter((day) => progress.testCycleDays[day].prescription !== null);
+  return scheduledDays.length > 0 && scheduledDays.every((day) => entries.some((entry) => entry.day === day));
+}
+
+function retestPrompt(progress: Progress, max: number, sameMax: boolean, now: number): RetestEntry["prompt"] {
+  if (!sameMax || max >= 30 || progress.offers.length > 0
+    || (progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt)
+    || progress.recovery.solo.length > 0 || progress.recovery.A.length > 0 || progress.recovery.B.length > 0
+    || workoutsSinceRetest(progress).some((entry) => entry.capNotice === true)) return undefined;
+  return completedDoseEvidence(progress) ?? (unchangedWorkoutEvidence(progress, now) ? { kind: "unchanged-workout" } : undefined);
+}
+
+function cycleBaseline(
+  progress: Progress,
+  prescriptions: Progress["prescriptions"],
+  completedDoses: Progress["lastComparableDoses"],
+): Progress["testCycleDays"] {
+  return Object.fromEntries((["solo", "A", "B"] as const).map((day) => [day, {
+    prescription: prescriptions[day],
+    assistanceMethod: progress.assistance,
+    assistanceSetup: progress.assistanceSetups[progress.assistance],
+    rowSetup: progress.rowSetup,
+    assistanceLevel: progress.assistanceLevel,
+    rowHeightLevel: progress.rowHeightLevel,
+    completedDose: completedDoses[day],
+  }])) as Progress["testCycleDays"];
 }
 
 function carriedDayPlan(max: number, day: TrainingDay, source: Prescription | null, higher: boolean): Prescription | null {
@@ -221,27 +420,12 @@ function clampReturnPrescription(max: number, day: TrainingDay, prescription: Pr
   };
 }
 
-function compatibleVariation(progress: Progress, max: number, nextPlan: string) {
-  const variant = progress.variation;
-  if (!variant) return true;
-  if (nextPlan !== rangeForMax(progress.testedMax)) return false;
-  if (variant.kind === "assisted-finish") return max >= 5 && max <= 14;
-  if (variant.kind === "weighted") return max >= 8 && max <= 29;
-  return max >= 20 && max <= 29;
-}
-
-function countComparableSinceLastRetest(progress: Progress): number {
-  const lastRetestIndex = progress.history.findIndex((entry) => entry.kind === "retest");
-  const sinceRetest = lastRetestIndex < 0 ? progress.history : progress.history.slice(0, lastRetestIndex);
-  return sinceRetest.filter((entry) => entry.kind === "workout" && isFullConfirmedWorkout(entry)).length;
-}
-
-function summaryFor(max: number, outcome: RetestOutcome, variationEnds: boolean): string {
+function summaryFor(max: number, outcome: RetestOutcome): string {
   let summary: string;
   if (max >= 30 && outcome !== "same") {
     summary = `Recorded ${max}. Your goal is now maintaining repeatable work: Day A uses a fresh longer set and Day B builds shorter-set volume.`;
   } else if (outcome === "same") {
-    summary = `Recorded the same max of ${max}. Your workout, recovery, and variation stay in place.`;
+    summary = `Recorded the same max of ${max}. Your current workout and recovery stay in place.`;
   } else if (outcome === "higher-same-plan") {
     summary = `Recorded ${max}. Completed, comparable work carries forward within the new limits.`;
   } else if (outcome === "lower-same-plan") {
@@ -249,7 +433,7 @@ function summaryFor(max: number, outcome: RetestOutcome, variationEnds: boolean)
   } else {
     summary = `Recorded ${max}. Your workout structure changes, so today’s plan starts from the new entry.`;
   }
-  return variationEnds ? `${summary} The optional variation ended; your bodyweight plan remains available.` : summary;
+  return summary;
 }
 
 function recoveryForRetest(progress: Progress, max: number, prescriptions: Progress["prescriptions"]): Progress["recovery"] {
@@ -294,7 +478,6 @@ function startNewStructuralRecovery(
         assistanceMethod: progress.assistance,
         assistanceSetup: progress.assistanceSetups[progress.assistance],
         rowSetup: progress.rowSetup,
-        variation: null,
       }],
     };
     return { prescriptions: { ...prescriptions, [activeDay]: easier.prescription }, recovery };
@@ -321,8 +504,9 @@ export function applyRetestTransition(
   const outcome: RetestOutcome = sameMax ? "same"
     : !samePlan ? "new-plan"
       : max > previousMax ? "higher-same-plan" : "lower-same-plan";
-  const variationEnds = !compatibleVariation(progress, max, newRange);
-  const summary = summaryFor(max, outcome, variationEnds);
+  const summary = summaryFor(max, outcome);
+  const prompt = retestPrompt(progress, max, sameMax, now);
+  const nextTestCycle = progress.testCycle + 1;
   const retest: RetestEntry = {
     kind: "retest",
     id: historyId,
@@ -331,17 +515,50 @@ export function applyRetestTransition(
     newMax: max,
     milestoneCrossed: crossed,
     summary,
+    testCycle: nextTestCycle,
+    ...(prompt ? { prompt } : {}),
   };
 
   if (sameMax) {
+    const testCycleDays = cycleBaseline(progress, progress.prescriptions, progress.lastComparableDoses);
+    const wasLighterWeek = progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt;
+    const prescription = progress.prescriptions[progress.activeDay];
+    const targetReps = MILESTONE_SEQUENCE.find((milestone) => milestone > max);
+    const target = targetReps === undefined ? { kind: "maintenance" as const } : { kind: "milestone" as const, reps: targetReps };
     return {
       outcome,
       summary,
+      ...(prompt ? { prompt } : {}),
       progress: {
         ...progress,
         testedAt: now,
+        testCycle: nextTestCycle,
+        testCycleDays,
+        testCycleChanged: { solo: false, A: false, B: false },
+        comfortableStreaks: { solo: 0, A: 0, B: 0 },
+        aboutRightStreaks: { solo: 0, A: 0, B: 0 },
+        ceilingStreaks: { solo: 0, A: 0, B: 0 },
+        difficultStreak: 0,
+        acceptedHarderSetups: { solo: null, A: null, B: null },
+        undoReceipt: null,
+        activeWorkout: prescription ? {
+          id: workoutId,
+          day: progress.activeDay,
+          openedAt: now,
+          testedMax: max,
+          target,
+          testCycle: nextTestCycle,
+          displayedPrescription: wasLighterWeek ? lighterPrescription(prescription) : prescription,
+          wasLighterWeek,
+          assistanceMethod: progress.assistance,
+          assistanceSetup: progress.assistanceSetups[progress.assistance],
+          rowSetup: progress.rowSetup,
+          assistanceLevel: progress.assistanceLevel,
+          rowHeightLevel: progress.rowHeightLevel,
+          acceptedHarderSetup: null,
+        } : null,
+        confirmedHistoryId: null,
         retestDeferredUntil: null,
-        plateauRetestEligible: countComparableSinceLastRetest(progress) >= 4,
         history: [retest, ...progress.history],
       },
     };
@@ -402,7 +619,6 @@ export function applyRetestTransition(
           assistanceMethod: progress.assistance,
           assistanceSetup: progress.assistanceSetups[progress.assistance],
           rowSetup: progress.rowSetup,
-          variation: null,
         }],
       };
     }
@@ -425,10 +641,16 @@ export function applyRetestTransition(
     if (!samePlan) checkins[day] = 0;
   }
 
-  const variation = variationEnds ? null : progress.variation;
   const lastComparableDoses = higher
     ? progress.lastComparableDoses
     : retainDosesWithinPlan(progress.lastComparableDoses, prescriptions);
+  const testCycleDays = cycleBaseline(progress, prescriptions, lastComparableDoses);
+  const lighterWeekEndsAt = progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt
+    ? progress.lighterWeekEndsAt : null;
+  const activePrescription = prescriptions[activeDay];
+  const targetReps = MILESTONE_SEQUENCE.find((milestone) => milestone > max);
+  const target = targetReps === undefined ? { kind: "maintenance" as const } : { kind: "milestone" as const, reps: targetReps };
+  const wasLighterWeek = lighterWeekEndsAt !== null;
   const reset: Progress = {
     ...fresh,
     testedMax: max,
@@ -440,33 +662,41 @@ export function applyRetestTransition(
     rowSetup: progress.rowSetup,
     prescriptions,
     comfortableStreaks: checkins,
-    ceilingStreaks: samePlan ? progress.ceilingStreaks : fresh.ceilingStreaks,
-    difficultStreak: progress.difficultStreak,
+    aboutRightStreaks: { solo: 0, A: 0, B: 0 },
+    ceilingStreaks: { solo: 0, A: 0, B: 0 },
+    difficultStreak: 0,
     offers: survivingOffers,
     acceptedAssistance: progress.acceptedAssistance,
     recovery,
     lastComparableDoses,
-    variation,
-    plateauRetestEligible: false,
-    lighterWeekEndsAt: progress.lighterWeekEndsAt,
+    acceptedHarderSetups: { solo: null, A: null, B: null },
+    testCycle: nextTestCycle,
+    testCycleDays,
+    testCycleChanged: { solo: false, A: false, B: false },
+    undoReceipt: null,
+    lighterWeekEndsAt,
     retestDeferredUntil: null,
     activeDay,
-    activeWorkout: prescriptions[activeDay] ? {
+    activeWorkout: activePrescription ? {
       id: workoutId,
       day: activeDay,
       openedAt: now,
-      displayedPrescription: progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt
-        ? lighterPrescription(prescriptions[activeDay]!) : prescriptions[activeDay]!,
-      wasLighterWeek: progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt,
-      displayedVariation: variation?.day === activeDay ? variation : null,
+      testedMax: max,
+      target,
+      testCycle: nextTestCycle,
+      displayedPrescription: wasLighterWeek ? lighterPrescription(activePrescription) : activePrescription,
+      wasLighterWeek,
       assistanceMethod: progress.assistance,
       assistanceSetup: progress.assistanceSetups[progress.assistance],
       rowSetup: progress.rowSetup,
+      assistanceLevel: progress.assistanceLevel,
+      rowHeightLevel: progress.rowHeightLevel,
+      acceptedHarderSetup: null,
     } : null,
     confirmedHistoryId: null,
     history: [retest, ...progress.history],
   };
-  return { progress: reset, outcome, summary };
+  return { progress: reset, outcome, summary, ...(prompt ? { prompt } : {}) };
 }
 
 export function previewRetest(progress: Progress, max: number, now = progress.testedAt, revision = 0): RetestPreview {
@@ -474,6 +704,7 @@ export function previewRetest(progress: Progress, max: number, now = progress.te
   const underlying = transition.progress.prescriptions[transition.progress.activeDay];
   const wasLighterWeek = transition.progress.lighterWeekEndsAt !== null && now < transition.progress.lighterWeekEndsAt;
   return {
+    expectedContext: retestContext(progress),
     previousMax: progress.testedMax,
     newMax: max,
     outcome: transition.outcome,
@@ -489,7 +720,7 @@ export function previewRetest(progress: Progress, max: number, now = progress.te
     displayedPrescription: underlying ? (wasLighterWeek ? lighterPrescription(underlying) : underlying) : null,
     lighterWeekEndsAt: transition.progress.lighterWeekEndsAt,
     wasLighterWeek,
-    variationEnds: Boolean(progress.variation && !transition.progress.variation),
+    ...(transition.prompt ? { prompt: transition.prompt } : {}),
   };
 }
 

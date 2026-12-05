@@ -3,7 +3,8 @@ import type { Feedback, Movement } from "./model";
 export const feedbackLabel: Record<Feedback, string> = {
   comfortable: "Comfortable",
   "about-right": "About right",
-  "too-hard": "Too hard",
+  difficult: "Difficult",
+  modified: "Changed today",
 };
 
 export const movementLabel: Record<Movement, string> = {

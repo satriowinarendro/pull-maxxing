@@ -4,10 +4,11 @@ import { FormGuideScreen } from "./components/FormGuideScreen";
 import { Navigation, type AppTab } from "./components/Navigation";
 import { ProgressScreen } from "./components/ProgressScreen";
 import { WorkoutScreen } from "./components/WorkoutScreen";
-import type { Feedback, GuideMovement, LoggedExerciseResult, Movement, TrainingDay } from "./training/model";
-import type { DisplayedWorkout } from "./training/progress";
+import type { GuideMovement, WorkoutOutcome, ActiveWorkout, TrainingDay } from "./training/model";
 import { ProgressBackup } from "./components/ProgressBackup";
 import { useProgress } from "./useProgress";
+import { WorkoutHelpScreen, type WorkoutHelpCue } from "./components/WorkoutHelpScreen";
+import { WorkoutWarmupScreen } from "./components/WorkoutWarmupScreen";
 
 function tabFromHash(hash: string): AppTab | null {
   switch (hash) {
@@ -51,8 +52,14 @@ function useBoundaryClock(progress: ReturnType<typeof useProgress>["progress"]):
   return now;
 }
 
-function InvalidStoragePanel({ message, retry, clear }: { message: string | null; retry: () => void; clear: () => Promise<void> }) {
-  const [confirming, setConfirming] = useState(false);
+function InvalidStoragePanel({ message, invalidRaw, retry, clear }: {
+  message: string | null;
+  invalidRaw: string | null;
+  retry: () => void;
+  clear: (expectedRaw: string) => Promise<void>;
+}) {
+  const [confirmingRaw, setConfirmingRaw] = useState<string | null>(null);
+  const expectedRaw = confirmingRaw === invalidRaw ? confirmingRaw : null;
   return (
     <section className="panel storage-recovery" aria-labelledby="storage-error-title">
       <p className="eyebrow">Saved progress</p>
@@ -60,15 +67,18 @@ function InvalidStoragePanel({ message, retry, clear }: { message: string | null
       <p>{message ?? "Retry reading it first. If it still cannot be read, you can clear it and create a new baseline."}</p>
       <div className="button-row">
         <button className="button button-primary" type="button" onClick={retry}>Retry</button>
-        <button className="button" type="button" onClick={() => setConfirming(true)}>Clear saved data</button>
+        <button className="button" type="button" onClick={() => invalidRaw !== null && setConfirmingRaw(invalidRaw)}>Clear saved data</button>
       </div>
-      {confirming && (
+      {confirmingRaw !== null && expectedRaw === null && (
+        <p className="storage-notice" role="status">Saved progress changed in another tab. Review the current version before clearing it.</p>
+      )}
+      {expectedRaw !== null && (
         <div className="clear-confirm" role="group" aria-labelledby="clear-confirm-title" aria-describedby="clear-confirm-copy">
           <h2 id="clear-confirm-title">Clear unreadable saved data?</h2>
           <p id="clear-confirm-copy">This removes the unreadable saved progress from this browser. It cannot be restored.</p>
           <div className="button-row">
-            <button className="button button-danger" type="button" onClick={() => void clear()}>Confirm and clear saved data</button>
-            <button className="button" type="button" onClick={() => setConfirming(false)}>Keep saved data</button>
+            <button className="button button-danger" type="button" onClick={() => void clear(expectedRaw)}>Confirm and clear saved data</button>
+            <button className="button" type="button" onClick={() => setConfirmingRaw(null)}>Keep saved data</button>
           </div>
         </div>
       )}
@@ -90,14 +100,40 @@ function EmptyProgress({ onSetup }: { onSetup: () => void }) {
 export function App() {
   const controller = useProgress();
   const now = useBoundaryClock(controller.progress);
+  const progress = controller.progress;
   const [tab, setTab] = useState<AppTab>(() => tabFromHash(window.location.hash) ?? "training");
   const [guideMovement, setGuideMovement] = useState<GuideMovement>("strict");
+  const [helpMode, setHelpMode] = useState<"tips" | "warmup" | null>(null);
+  const [helpCue, setHelpCue] = useState<WorkoutHelpCue | null>(null);
+  const [helpOriginTab, setHelpOriginTab] = useState<AppTab | null>(null);
+  const [helpOriginDay, setHelpOriginDay] = useState<TrainingDay>("solo");
+  const [startRetest, setStartRetest] = useState(false);
+  const [retestBackToTraining, setRetestBackToTraining] = useState(false);
+  const [retestResultId, setRetestResultId] = useState<string | null>(null);
+  const [showGuideBack, setShowGuideBack] = useState(false);
+  const helpTrigger = useRef<HTMLElement | null>(null);
+  const retestOriginTrigger = useRef<HTMLElement | null>(null);
+  const guideOrigin = useRef<{ trigger: HTMLElement | null; scrollTop: number } | null>(null);
+  const internalHash = useRef<string | null>(null);
+  const helpScrollTop = useRef(0);
   const focusGuideHeading = useRef(false);
 
   useEffect(() => {
     const onHashChange = () => {
       const next = tabFromHash(window.location.hash);
-      if (next) setTab(next);
+      if (next) {
+        const internalNavigation = internalHash.current === window.location.hash;
+        internalHash.current = null;
+        setTab(next);
+        setHelpMode(null);
+        setHelpCue(null);
+        setHelpOriginTab(null);
+        if (!internalNavigation) {
+          setStartRetest(false);
+          setRetestBackToTraining(false);
+          setRetestResultId(null);
+        }
+      }
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -110,32 +146,84 @@ export function App() {
   }, [tab]);
 
   const goTo = (next: AppTab) => {
+    guideOrigin.current = null;
+    setShowGuideBack(false);
+    setHelpMode(null);
+    setHelpCue(null);
+    setHelpOriginTab(null);
+    setRetestResultId(null);
     setTab(next);
-    if (window.location.hash !== `#${next}`) window.location.hash = next === "guide" ? "guide" : next;
+    const nextHash = `#${next}`;
+    if (window.location.hash !== nextHash) {
+      internalHash.current = nextHash;
+      window.location.hash = nextHash;
+    }
   };
 
   const goToGuide = (movement: GuideMovement) => {
+    const origin = {
+      trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      scrollTop: window.scrollY,
+    };
+    setHelpMode(null);
+    setHelpCue(null);
+    setHelpOriginTab(null);
+    setRetestResultId(null);
     setGuideMovement(movement);
     focusGuideHeading.current = true;
     goTo("guide");
+    guideOrigin.current = origin;
+    setShowGuideBack(true);
   };
 
-  const onFeedback = (feedback: Feedback, workoutId: string, day: TrainingDay, displayed: DisplayedWorkout, results?: LoggedExerciseResult[], difficultMovement?: Movement) => {
-    void controller.dispatch({
-      type: "CHECK_IN",
-      feedback,
-      workoutId,
-      day,
-      now: Date.now(),
-      historyId: makeId(),
-      offerId: makeId(),
-      displayed,
-      results,
-      difficultMovement,
+  const backToWorkoutFromGuide = () => {
+    const origin = guideOrigin.current;
+    if (!origin) return;
+    guideOrigin.current = null;
+    setShowGuideBack(false);
+    setTab("training");
+    if (window.location.hash !== "#training") window.location.hash = "training";
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: origin.scrollTop, behavior: "auto" });
+      origin.trigger?.focus();
     });
   };
 
-  const progress = controller.progress;
+  const openSideTrip = (mode: "tips" | "warmup") => {
+    helpScrollTop.current = window.scrollY;
+    helpTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setHelpOriginTab(tab);
+    const confirmed = progress?.history.find((entry) => entry.id === progress.confirmedHistoryId);
+    setHelpOriginDay(progress?.activeWorkout?.day ?? (confirmed?.kind === "workout" ? confirmed.day : progress?.activeDay ?? "solo"));
+    setHelpMode(mode);
+    setHelpCue(null);
+  };
+
+  const closeWorkoutHelp = () => {
+    setHelpMode(null);
+    setHelpCue(null);
+    if (helpOriginTab) setTab(helpOriginTab);
+    setHelpOriginTab(null);
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: helpScrollTop.current, behavior: "auto" });
+      helpTrigger.current?.focus();
+    });
+  };
+
+  const onCheckIn = (outcome: WorkoutOutcome, expected: ActiveWorkout) => {
+    return controller.dispatch({
+      type: "CHECK_IN",
+      outcome,
+      workoutId: expected.id,
+      day: expected.day,
+      now: Date.now(),
+      historyId: makeId(),
+      offerId: makeId(),
+      expected,
+    });
+  };
+
+  const helpActive = helpMode !== null;
 
   return (
     <div className="app-shell">
@@ -144,7 +232,7 @@ export function App() {
         <a className="brand" href="#training" onClick={() => setTab("training")} aria-label="Pull Maxxing home">
           <span>Pull Maxxing</span>
         </a>
-        <Navigation active={tab} onNavigate={setTab} />
+      <Navigation active={tab} onNavigate={(next) => { guideOrigin.current = null; setShowGuideBack(false); setHelpMode(null); setHelpCue(null); setHelpOriginTab(null); setStartRetest(false); setRetestBackToTraining(false); setRetestResultId(null); setTab(next); }} />
       </header>
 
       {controller.health !== "loading" && controller.health !== "invalid" && controller.message && (
@@ -155,7 +243,12 @@ export function App() {
         {controller.health === "loading" ? (
           <p className="loading-note" role="status">Loading saved progress…</p>
         ) : controller.health === "invalid" ? (
-          <InvalidStoragePanel message={controller.message} retry={controller.retry} clear={controller.clearUnreadableData} />
+          <InvalidStoragePanel
+            message={controller.message}
+            invalidRaw={controller.invalidRaw}
+            retry={controller.retry}
+            clear={async (raw) => { if (await controller.clearUnreadableData(raw)) goTo("training"); }}
+          />
         ) : progress === null ? (
           tab === "training" ? (
             <BaselineScreen onSubmit={(max) => void controller.createBaseline(max, Date.now(), makeId())} />
@@ -166,27 +259,52 @@ export function App() {
           )
         ) : (
           <>
-            <div hidden={tab !== "training"}>
+            <div hidden={helpActive || tab !== "training"}>
               <WorkoutScreen
                 progress={progress}
                 now={now}
                 onSwitchDay={(day) => void controller.dispatch({ type: "SWITCH_DAY", day, now: Date.now() })}
-                onFeedback={onFeedback}
-                onOpenWorkout={() => void controller.dispatch({ type: "OPEN_WORKOUT", id: makeId(), now: Date.now() })}
+                onCheckIn={onCheckIn}
+                onUndo={(eventId) => void controller.dispatch({ type: "UNDO_CHECK_IN", eventId })}
+                onOpenWorkout={(day) => void controller.dispatch({ type: "OPEN_WORKOUT", id: makeId(), now: Date.now(), ...(day ? { day } : {}) })}
                 onOpenGuide={goToGuide}
+                onWarmup={() => openSideTrip("warmup")}
+                onOpenTips={() => openSideTrip("tips")}
                 onOpenProgress={() => goTo("progress")}
+                onPlanRetest={() => {
+                  retestOriginTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                  setRetestBackToTraining(true);
+                  setStartRetest(true);
+                  goTo("progress");
+                }}
+                onApplySetupChange={(action) => controller.dispatch(action)}
                 onAcceptOffer={(offerId, movement, setup, choiceKind, choiceId) => void controller.dispatch({ type: "ACCEPT_OFFER", offerId, now: Date.now(), movement, choiceKind, choiceId, setup })}
                 onDeclineOffer={(offerId) => void controller.dispatch({ type: "DECLINE_OFFER", offerId })}
-                onDismissAssistance={() => void controller.dispatch({ type: "DISMISS_ASSISTANCE" })}
-                onSetVariation={(variation) => void controller.dispatch({ type: "SET_VARIATION", variation })}
               />
             </div>
-            <div hidden={tab !== "progress"}>
+            <div hidden={helpActive || tab !== "progress"}>
               <ProgressScreen
                 progress={progress}
                 revision={controller.snapshot?.revision ?? 0}
                 now={now}
-                onRetest={(max, expected) => controller.dispatch({ type: "RETEST", max, now: Date.now(), workoutId: makeId(), historyId: makeId(), expectedMax: expected.testedMax, expectedTestedAt: expected.testedAt })}
+                onOpenWorkout={() => goTo("training")}
+                onOpenTips={() => openSideTrip("tips")}
+                retestResultId={retestResultId}
+                startRetest={startRetest}
+                onRetestStarted={() => setStartRetest(false)}
+                onCancelRetest={() => {
+                  if (!retestBackToTraining) return;
+                  setRetestBackToTraining(false);
+                  goTo("training");
+                  window.requestAnimationFrame(() => retestOriginTrigger.current?.focus());
+                }}
+                onRetest={async (max, expectedContext, expectedRevision, previewedAt) => {
+                  const historyId = makeId();
+                  const saved = await controller.dispatch({ type: "RETEST", max, now: Date.now(), previewedAt, workoutId: makeId(), historyId, expectedRevision, expectedContext });
+                  if (saved) setRetestResultId(historyId);
+                  return saved;
+                }}
+                onDismissRetestResult={() => setRetestResultId(null)}
                 onDefer={() => void controller.dispatch({ type: "DEFER_RETEST", now: Date.now() })}
               />
             </div>
@@ -196,17 +314,39 @@ export function App() {
                 movement={guideMovement}
                 onMovementChange={setGuideMovement}
                 onAssistanceChange={(method) => void controller.dispatch({ type: "SET_ASSISTANCE", method })}
+                onBackToWorkout={showGuideBack ? backToWorkoutFromGuide : undefined}
               />
             )}
+            {progress && helpMode === "tips" && (
+              <WorkoutHelpScreen
+                progress={progress}
+                day={helpOriginDay}
+                cue={helpCue}
+                onChoose={setHelpCue}
+                onBack={closeWorkoutHelp}
+                onBackToChoices={() => setHelpCue(null)}
+                onPreviewEasier={(offer, expectedContext, setup) => {
+                  const now = Date.now();
+                  if (progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt) return Promise.resolve(false);
+                  return controller.dispatch({ type: "APPLY_EASIER_PREVIEW", offer, now, expectedContext, setup });
+                }}
+                onAcceptEasier={closeWorkoutHelp}
+              />
+            )}
+            {helpMode === "warmup" && <WorkoutWarmupScreen onBack={closeWorkoutHelp} />}
           </>
         )}
         <ProgressBackup
-          available={controller.health !== "loading" && (controller.health === "invalid" || tab === "progress" || (progress === null && tab === "training"))}
+          available={!helpActive && controller.health !== "loading" && (controller.health === "invalid" || tab === "progress" || (progress === null && tab === "training"))}
           currentSnapshot={controller.snapshot}
           currentRaw={controller.raw}
           sessionOnly={controller.health === "session-only"}
           onRestore={controller.restore}
-          onClearProgress={controller.clearProgress}
+          onClearProgress={async (raw, sessionSnapshot) => {
+            const result = await controller.clearProgress(raw, sessionSnapshot);
+            if (result.ok) goTo("training");
+            return result;
+          }}
         />
       </main>
 
