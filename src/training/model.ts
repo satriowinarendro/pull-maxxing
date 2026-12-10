@@ -1,13 +1,15 @@
 import { z } from "zod";
 
-export const MOVEMENTS = ["strict", "assisted", "rows"] as const;
+export const MOVEMENTS = ["strict", "assisted", "rows", "negative"] as const;
 export const ASSISTANCE_METHODS = ["foot", "band", "machine"] as const;
+export const BEGINNER_STARTERS = ["negative", "rows"] as const;
 export const DAYS = ["solo", "A", "B"] as const;
 export const FEEDBACK = ["comfortable", "about-right", "difficult", "modified"] as const;
 export const GUIDE_MOVEMENTS = ["strict", "assisted", "rows", "scapular", "negative"] as const;
 
 export type Movement = (typeof MOVEMENTS)[number];
 export type AssistanceMethod = (typeof ASSISTANCE_METHODS)[number];
+export type BeginnerStarter = (typeof BEGINNER_STARTERS)[number];
 export type TrainingDay = (typeof DAYS)[number];
 export type Feedback = (typeof FEEDBACK)[number];
 export type GuideMovement = (typeof GUIDE_MOVEMENTS)[number];
@@ -348,11 +350,18 @@ export const ProgressSchema = z.object({
   ceilingStreaks: z.object({ solo: SafeCountSchema, A: SafeCountSchema, B: SafeCountSchema }),
   history: z.array(HistoryEntrySchema),
   undoReceipt: UndoReceiptSchema.nullable(),
+  beginnerMovement: z.enum(BEGINNER_STARTERS).nullable().default(null),
+  beginnerPlans: z.object({
+    negative: PrescriptionSchema.nullable(),
+    rows: PrescriptionSchema.nullable(),
+  }).strict().default({ negative: null, rows: null }),
+  beginnerRowSetup: SetupTextSchema.nullable().default(null),
+  beginnerStarterOffer: z.boolean().default(false),
 });
 export type Progress = z.infer<typeof ProgressSchema>;
 
 export const SnapshotSchema = z.object({
-  version: z.literal(4),
+  version: z.literal(5),
   revision: z.number().int().safe().nonnegative(),
   progress: ProgressSchema,
 }).strict();

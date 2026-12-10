@@ -693,6 +693,10 @@ export function applyRetestTransition(
       rowHeightLevel: progress.rowHeightLevel,
       acceptedHarderSetup: null,
     } : null,
+    beginnerMovement: samePlan ? progress.beginnerMovement : fresh.beginnerMovement,
+    beginnerPlans: samePlan ? progress.beginnerPlans : fresh.beginnerPlans,
+    beginnerRowSetup: samePlan ? progress.beginnerRowSetup : fresh.beginnerRowSetup,
+    beginnerStarterOffer: samePlan ? progress.beginnerStarterOffer : fresh.beginnerStarterOffer,
     confirmedHistoryId: null,
     history: [retest, ...progress.history],
   };

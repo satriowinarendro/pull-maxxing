@@ -103,6 +103,8 @@ Within each target range, the count is the number of distinct files among source
 | 3 | Practice moving from a relaxed hang to an active shoulder position | These sources use straight-arm scapular pulls, active/passive hangs or scapular shrugs. The amounts vary. A set of ten scapular pulls measures that drill alone. | **7** ([01], [02], [03], [05], [07], [13], [14]) |
 | 4 | Use band-assisted full reps | The band is a main training phase in 02 and one option in 13. Source 03 treats it as an accessory. Source 14 returns to it at a three-rep plateau to restore full range. | **5** ([02], [03], [05], [13], [14]) |
 
+Rows lead negatives by **one transcript** and shoulder-blade drills by **two**. All eight transcripts that mention negatives also use rows somewhere in this range. Source 11 accounts for the extra row mention and discusses people at one to three reps. Source 03 makes negatives its main first-rep exercise and uses rows as an accessory. The count is close, and the exercises serve different roles across the same sources. The published research reviewed leaves the first-rep comparison open. [Research and source notes](references/FIRST_PULL_UP_RESEARCH.md)
+
 ### From roughly 5–9 toward 10 consecutive reps
 
 | Rank | Method | Where the prescriptions agree or differ | Supporting transcripts |

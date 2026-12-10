@@ -1,4 +1,27 @@
-import { SnapshotSchema, type Progress, type Snapshot } from "./training/model";
+import { z } from "zod";
+import { ProgressSchema, SnapshotSchema, type Progress, type Snapshot } from "./training/model";
+
+const V4SnapshotSchema = z.object({
+  version: z.literal(4),
+  revision: z.number().int().safe().nonnegative(),
+  progress: ProgressSchema,
+}).strict();
+
+function containsNegativeMovement(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsNegativeMovement);
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  if (record["movement"] === "negative") return true;
+  return Object.values(record).some(containsNegativeMovement);
+}
+
+function containsV5Field(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsV5Field);
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  if (["beginnerMovement", "beginnerPlans", "beginnerRowSetup", "beginnerStarterOffer"].some((key) => key in record)) return true;
+  return Object.values(record).some(containsV5Field);
+}
 
 export const STORAGE_KEY = "pull-maxxing:progress";
 
@@ -17,7 +40,7 @@ export type ReadResult =
 export type WriteResult = { ok: true } | { ok: false; message: string };
 export type DecodeResult = { status: "valid"; snapshot: Snapshot } | { status: "invalid"; message: string };
 
-/** Decode the only supported v4 snapshot for storage or backup import. */
+/** Read current v5 data and upgrade the supported v4 snapshot without altering its workouts or history. */
 export function decodeSnapshotJSON(raw: string): DecodeResult {
   let value: unknown;
   try {
@@ -25,14 +48,28 @@ export function decodeSnapshotJSON(raw: string): DecodeResult {
   } catch {
     return { status: "invalid", message: "This file is not valid JSON." };
   }
-  const parsed = SnapshotSchema.safeParse(value);
-  return parsed.success
-    ? { status: "valid", snapshot: parsed.data }
-    : { status: "invalid", message: "This file has invalid or unsupported progress data." };
+  const current = SnapshotSchema.safeParse(value);
+  if (current.success) return { status: "valid", snapshot: current.data };
+
+  const legacy = V4SnapshotSchema.safeParse(value);
+  if (!legacy.success || containsNegativeMovement(legacy.data.progress) || containsV5Field(value)) {
+    return { status: "invalid", message: "This file has invalid or unsupported progress data." };
+  }
+  const progress: Progress = {
+    ...legacy.data.progress,
+    beginnerMovement: null,
+    beginnerPlans: { negative: null, rows: null },
+    beginnerRowSetup: null,
+    beginnerStarterOffer: legacy.data.progress.testedMax <= 2,
+  };
+  return {
+    status: "valid",
+    snapshot: SnapshotSchema.parse({ version: 5, revision: legacy.data.revision, progress }),
+  };
 }
 
 export function makeSnapshot(progress: Progress, revision: number): Snapshot {
-  return SnapshotSchema.parse({ version: 4, revision, progress });
+  return SnapshotSchema.parse({ version: 5, revision, progress });
 }
 
 export function serializeSnapshot(snapshot: Snapshot): string {

@@ -2,6 +2,7 @@ import type {
   AcceptedHarderSetup,
   ActiveWorkout,
   AssistanceMethod,
+  BeginnerStarter,
   Movement,
   Offer,
   Prescription,
@@ -12,7 +13,7 @@ import type {
   WorkoutEntry,
 } from "./model";
 import { isAlternatingPlan, prescriptionFor } from "./model";
-import { lighterPrescription, nextEasierOffer, nextHarderOffers, nextMilestone } from "./program";
+import { BEGINNER_ROW_STARTER_SETUP, beginnerStarterPrescription, lighterPrescription, nextEasierOffer, nextHarderOffers, nextMilestone } from "./program";
 import { createProgress } from "./initialProgress";
 import { applyRetestTransition, matchesRetestContext, type RetestContext } from "./retests";
 import { isComparableToCurrentPlan, isComparableWorkout, recordComparableDose } from "./results";
@@ -39,6 +40,8 @@ export type ApplySetupChangeAction =
 export type TrainingAction =
   | { type: "OPEN_WORKOUT"; id: string; now: number; day?: TrainingDay }
   | { type: "SWITCH_DAY"; day: TrainingDay; now: number }
+  | { type: "SET_BEGINNER_MOVEMENT"; movement: BeginnerStarter; expectedWorkoutId: string | null; now: number }
+  | { type: "DISMISS_BEGINNER_STARTER_OFFER" }
   | { type: "SET_ASSISTANCE"; method: AssistanceMethod }
   | { type: "SET_ASSISTANCE_SETUP"; method: AssistanceMethod; setup: string }
   | { type: "SET_ROW_SETUP"; setup: string }
@@ -148,6 +151,44 @@ function workoutSnapshot(progress: Progress, day: TrainingDay, now: number) {
     rowHeightLevel: progress.rowHeightLevel,
     acceptedHarderSetup: progress.acceptedHarderSetups[day],
   };
+}
+
+function setBeginnerMovement(progress: Progress, movement: BeginnerStarter, expectedWorkoutId: string | null, now: number): Progress {
+  if (progress.testedMax > 2) return progress;
+  const active = progress.activeWorkout;
+  if (expectedWorkoutId === null) {
+    if (active !== null || !progress.beginnerStarterOffer) return progress;
+  } else if (!active || active.id !== expectedWorkoutId || active.day !== "solo"
+    || progress.beginnerMovement === null
+    || progress.beginnerMovement === movement) {
+    return progress;
+  }
+
+  const plans = { ...progress.beginnerPlans };
+  const currentPlan = progress.prescriptions.solo;
+  if (progress.beginnerMovement !== null && currentPlan?.exercises.length === 1
+    && currentPlan.exercises[0]?.movement === progress.beginnerMovement) {
+    plans[progress.beginnerMovement] = currentPlan;
+  }
+  const savedPlan = plans[movement];
+  const selectedPlan = savedPlan ?? beginnerStarterPrescription(movement);
+  plans[movement] = selectedPlan;
+  const beginnerRowSetup = movement === "rows"
+    ? progress.beginnerRowSetup ?? (savedPlan ? progress.rowSetup : BEGINNER_ROW_STARTER_SETUP)
+    : progress.beginnerMovement === "rows" ? progress.rowSetup : progress.beginnerRowSetup;
+  const changed = markCycleChanged(progress, ["solo"]);
+  const next = {
+    ...changed,
+    beginnerMovement: movement,
+    beginnerPlans: plans,
+    beginnerRowSetup,
+    rowSetup: movement === "rows" ? beginnerRowSetup ?? BEGINNER_ROW_STARTER_SETUP : progress.rowSetup,
+    beginnerStarterOffer: false,
+    prescriptions: { ...progress.prescriptions, solo: selectedPlan },
+    recovery: { ...progress.recovery, solo: [] },
+    offers: removeDayOffer(progress.offers, "solo"),
+  };
+  return active ? syncActiveWorkout(next, now) : next;
 }
 
 function syncActiveWorkout(progress: Progress, now: number): Progress {
@@ -807,7 +848,7 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
   switch (action.type) {
     case "OPEN_WORKOUT": {
       const day = action.day ?? progress.activeDay;
-      if (progress.activeWorkout !== null || !prescriptionFor(progress, day)
+      if (progress.beginnerStarterOffer || progress.activeWorkout !== null || !prescriptionFor(progress, day)
         || progress.history.some((entry) => entry.kind === "workout" && entry.workoutId === action.id)) return progress;
       return {
         ...progress,
@@ -816,6 +857,12 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
         confirmedHistoryId: null,
       };
     }
+    case "SET_BEGINNER_MOVEMENT":
+      return setBeginnerMovement(progress, action.movement, action.expectedWorkoutId, action.now);
+    case "DISMISS_BEGINNER_STARTER_OFFER":
+      return progress.beginnerStarterOffer && progress.activeWorkout === null
+        ? { ...progress, beginnerStarterOffer: false }
+        : progress;
     case "SWITCH_DAY": {
       if (!prescriptionFor(progress, action.day) || progress.activeDay === action.day) return progress;
       return {
@@ -873,6 +920,7 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
       const next = {
         ...changed,
         rowSetup: setup,
+        beginnerRowSetup: progress.testedMax <= 2 ? setup : progress.beginnerRowSetup,
         offers: affected.length ? removeMovementOffers(progress.offers, "rows") : progress.offers,
       };
       return syncActiveWorkout({
@@ -915,6 +963,7 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
       const next = {
         ...changed,
         rowSetup: setup,
+        beginnerRowSetup: progress.testedMax <= 2 ? setup : progress.beginnerRowSetup,
         offers: affected.length ? removeMovementOffers(progress.offers, "rows") : progress.offers,
       };
       return syncActiveWorkout({ ...next, recovery: clampRecoveryForSetup(next, progress.recovery, "rows") }, action.now);

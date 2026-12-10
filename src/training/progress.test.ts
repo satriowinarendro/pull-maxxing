@@ -35,6 +35,24 @@ function selectDay(progress: Progress, day: TrainingDay, now: number): Progress 
   return progress.activeDay === day ? progress : applyTrainingAction(progress, { type: "SWITCH_DAY", day, now });
 }
 
+function keepLegacyBeginnerPlan(progress: Progress): Progress {
+  const prescription = {
+    day: "solo" as const,
+    exercises: [
+      { movement: "assisted" as const, targets: [5, 5] },
+      { movement: "rows" as const, targets: [6, 6] },
+    ],
+  };
+  progress.prescriptions.solo = prescription;
+  progress.testCycleDays.solo.prescription = prescription;
+  progress.beginnerMovement = null;
+  progress.beginnerPlans = { negative: null, rows: null };
+  progress.beginnerRowSetup = null;
+  progress.beginnerStarterOffer = false;
+  if (progress.activeWorkout) progress.activeWorkout.displayedPrescription = prescription;
+  return progress;
+}
+
 describe("v4 saved workout progression", () => {
   it("records only the immutable displayed plan, target, test cycle, and support levels", () => {
     const progress = createProgress(10, 100, "workout-A");
@@ -215,7 +233,7 @@ describe("v4 saved workout progression", () => {
   });
 
   it("clamps a recovery target after a saved changed-support setup and rejects stale or expired previews", () => {
-    let progress = createProgress(0, 0, "setup-start");
+    let progress = keepLegacyBeginnerPlan(createProgress(0, 0, "setup-start"));
     progress = complete(progress, "difficult", "setup-difficult", 1);
     const easier = progress.offers[0]!;
     progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: easier.id, now: 2, setup: "More foot help" });
@@ -306,8 +324,85 @@ describe("v4 saved workout progression", () => {
     expect(progress.testCycleChanged).toEqual({ solo: false, A: false, B: false });
 
     progress = createProgress(0, 0, "solo");
+    progress = applyTrainingAction(progress, { type: "SET_BEGINNER_MOVEMENT", movement: "rows", expectedWorkoutId: "solo", now: 1 });
     progress = applyTrainingAction(progress, { type: "SET_ROW_SETUP", setup: "New row bar height" });
     expect(progress.testCycleChanged).toEqual({ solo: true, A: false, B: false });
     expect(progress.aboutRightStreaks.solo).toBe(0);
+  });
+
+  it("remembers separate beginner doses and rejects stale movement switches", () => {
+    let progress = createProgress(0, 0, "first-negative");
+    expect(progress.prescriptions.solo).toEqual({ day: "solo", exercises: [{ movement: "negative", targets: [2, 2] }] });
+    expect(applyTrainingAction(progress, {
+      type: "SET_BEGINNER_MOVEMENT", movement: "rows", expectedWorkoutId: "stale-id", now: 1,
+    })).toBe(progress);
+
+    progress = applyTrainingAction(progress, {
+      type: "SET_BEGINNER_MOVEMENT", movement: "rows", expectedWorkoutId: "first-negative", now: 1,
+    });
+    expect(progress.activeWorkout?.displayedPrescription).toEqual({ day: "solo", exercises: [{ movement: "rows", targets: [4, 4] }] });
+    expect(progress.rowSetup).toBe("Higher bar, more upright angle");
+    progress = applyTrainingAction(progress, { type: "SET_ROW_SETUP", setup: "My saved upright bar height" });
+    progress = complete(progress, "comfortable", "rows-one", 2);
+    expect(progress.history[0]).toMatchObject({
+      prescription: { exercises: [{ movement: "rows", targets: [4, 4] }] },
+      rowSetup: "My saved upright bar height",
+    });
+    progress = open(progress, "rows-two", 3);
+    progress = complete(progress, "comfortable", "rows-two", 4);
+    const rowOffer = progress.offers[0];
+    if (!rowOffer || rowOffer.kind !== "sets") throw new Error("Expected a row dose offer");
+    progress = applyTrainingAction(progress, { type: "ACCEPT_OFFER", offerId: rowOffer.id, now: 5 });
+    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([5, 4]);
+
+    progress = open(progress, "negative-again", 6);
+    progress = applyTrainingAction(progress, {
+      type: "SET_BEGINNER_MOVEMENT", movement: "negative", expectedWorkoutId: "negative-again", now: 7,
+    });
+    expect(progress.activeWorkout?.displayedPrescription).toEqual({ day: "solo", exercises: [{ movement: "negative", targets: [2, 2] }] });
+    progress = applyTrainingAction(progress, {
+      type: "SET_BEGINNER_MOVEMENT", movement: "rows", expectedWorkoutId: "negative-again", now: 8,
+    });
+    expect(progress.activeWorkout?.displayedPrescription.exercises[0]?.targets).toEqual([5, 4]);
+    expect(progress.rowSetup).toBe("My saved upright bar height");
+
+    const switched = applyTrainingAction(progress, {
+      type: "SET_BEGINNER_MOVEMENT", movement: "negative", expectedWorkoutId: "negative-again", now: 9,
+    });
+    expect(switched.activeWorkout?.id).toBe("negative-again");
+    expect(switched.activeWorkout?.displayedPrescription.exercises[0]?.movement).toBe("negative");
+    expect(applyTrainingAction(switched, {
+      type: "SET_BEGINNER_MOVEMENT", movement: "rows", expectedWorkoutId: "stale-id", now: 10,
+    })).toBe(switched);
+  });
+
+  it("repeats the starter dose after planned negatives and keeps its difficult-session recovery", () => {
+    let progress = createProgress(0, 0, "negative-one");
+    progress = complete(progress, "about-right", "negative-one", 1);
+    expect(progress.prescriptions.solo).toEqual({ day: "solo", exercises: [{ movement: "negative", targets: [2, 2] }] });
+    expect(progress.offers).toHaveLength(0);
+
+    progress = open(progress, "negative-two", 2);
+    progress = complete(progress, "difficult", "negative-two", 3);
+    expect(progress.offers[0]).toMatchObject({
+      kind: "sets",
+      movement: "negative",
+      prescription: { exercises: [{ movement: "negative", targets: [1, 2] }] },
+    });
+  });
+
+  it("requires a v4 beginner to choose or keep the next plan before opening a new workout", () => {
+    let progress = keepLegacyBeginnerPlan(createProgress(0, 0));
+    progress.beginnerStarterOffer = true;
+    const oldPlan = progress.prescriptions.solo;
+    expect(applyTrainingAction(progress, { type: "OPEN_WORKOUT", id: "blocked", now: 1 })).toBe(progress);
+    progress = applyTrainingAction(progress, {
+      type: "SET_BEGINNER_MOVEMENT", movement: "negative", expectedWorkoutId: null, now: 2,
+    });
+    expect(progress.beginnerStarterOffer).toBe(false);
+    expect(progress.prescriptions.solo).toEqual({ day: "solo", exercises: [{ movement: "negative", targets: [2, 2] }] });
+    expect(progress.history).toHaveLength(0);
+    expect(oldPlan?.exercises.map((exercise) => exercise.movement)).toEqual(["assisted", "rows"]);
+    expect(applyTrainingAction(progress, { type: "OPEN_WORKOUT", id: "next", now: 3 }).activeWorkout?.id).toBe("next");
   });
 });

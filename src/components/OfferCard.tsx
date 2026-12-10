@@ -1,7 +1,8 @@
 import { useState } from "react";
-import type { Offer, Progress, TrainingDay } from "../training/model";
+import type { Movement, Offer, Progress, TrainingDay } from "../training/model";
 import { formatTargets, DAY_NAMES, lighterPrescription } from "../training/program";
 import { assistanceLabel } from "../exerciseContent";
+import { movementLabel } from "../training/labels";
 
 interface OfferCardProps {
   offer: Offer;
@@ -12,7 +13,7 @@ interface OfferCardProps {
 
 function prescriptionLines(day: TrainingDay, offer: Extract<Offer, { kind: "sets" }>) {
   return offer.prescription.exercises.map((exercise) => {
-    const name = exercise.movement === "strict" ? "Strict pull-ups" : exercise.movement === "assisted" ? "Assisted pull-ups" : "Inverted rows";
+    const name = movementLabel[exercise.movement];
     return <p key={`${day}-${exercise.movement}`}><strong>{name}:</strong> {formatTargets(exercise.targets)}</p>;
   });
 }
@@ -20,7 +21,7 @@ function prescriptionLines(day: TrainingDay, offer: Extract<Offer, { kind: "sets
 export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardProps) {
   const [setup, setSetup] = useState("");
   if (offer.kind === "movement-choice") {
-    const nameFor = (movement: string) => movement === "strict" ? "Strict pull-ups" : movement === "assisted" ? "Assisted pull-ups" : "Inverted rows";
+    const nameFor = (movement: Movement) => movementLabel[movement];
     return (
       <section className="panel offer-card" aria-labelledby={`offer-${offer.id}`}>
         <p className="eyebrow">Suggestion · {offer.day === "solo" ? "Solo" : DAY_NAMES[offer.day]}</p>
@@ -55,8 +56,7 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
       return prescription.exercises.flatMap((exercise, index) => {
         const nextExercise = lighter.exercises[index];
         if (!nextExercise || exercise.targets.join(",") === nextExercise.targets.join(",")) return [];
-        const movement = exercise.movement === "strict" ? "Strict pull-ups" : exercise.movement === "assisted" ? "Assisted pull-ups" : "Inverted rows";
-        return [`${day === "solo" ? "" : `${DAY_NAMES[day]} · `}${movement}: ${formatTargets(exercise.targets)} → ${formatTargets(nextExercise.targets)}`];
+        return [`${day === "solo" ? "" : `${DAY_NAMES[day]} · `}${movementLabel[exercise.movement]}: ${formatTargets(exercise.targets)} → ${formatTargets(nextExercise.targets)}`];
       });
     });
     return (

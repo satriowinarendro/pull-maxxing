@@ -394,7 +394,11 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
 .day-switcher { display: flex; align-items: center; gap: 4px; margin: 0; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); }
 .day-switcher legend { padding: 0 6px; color: var(--muted); font-size: .85rem; }
 .day-button {
-  min-width: 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 82px;
   min-height: 44px;
   padding: 7px 10px;
   border: 1px solid transparent;
@@ -402,9 +406,40 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
   background: transparent;
   color: var(--muted);
   font-weight: 700;
+  line-height: 1.2;
   cursor: pointer;
 }
 .day-button.is-selected { border-color: var(--cobalt); background: var(--soft); color: var(--cobalt); }
+.day-button span { color: var(--muted); font-size: .78rem; font-weight: 500; }
+.day-button.is-selected span { color: var(--cobalt); }
+.workout-order-panel { margin: 0; padding: 8px; border-radius: var(--radius); background: var(--soft); }
+.workout-order-title { margin: 0 0 4px 6px; color: var(--text); font: 700 1rem/1.25 system-ui, sans-serif; }
+.workout-route { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.23fr) minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.workout-route-multiple { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.workout-route button { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 44px; min-height: 44px; padding: 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; font-size: .875rem; font-weight: 650; line-height: 1.22; cursor: pointer; }
+.workout-route button:hover { background: var(--page); }
+.workout-route button[aria-current="step"] { border-color: var(--cobalt); background: var(--page); color: var(--cobalt); }
+.workout-route-number { flex: 0 0 auto; color: var(--cobalt); font-weight: 750; }
+.workout-route-step { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); }
+.workout-step-title { margin: 0 0 8px; color: var(--text); font: 750 1.1rem/1.25 system-ui, sans-serif; }
+.workout-step-title-movement { color: var(--cobalt); font: 1.35rem/1.22 "Bevan", Georgia, serif; }
+.workout-step-subtitle { margin: -4px 0 8px; color: var(--muted); font-size: .9rem; }
+.workout-route-step > p { margin-bottom: 12px; }
+.workout-step-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.workout-step-actions .button-primary { flex: 1 1 150px; }
+.warmup-guide-step-link { min-height: 44px; padding-inline: 0; }
+.beginner-movement-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 0; }
+.beginner-movement-choice p { flex: 1 1 190px; margin: 0; color: var(--muted); font-size: .875rem; }
+.beginner-movement-choice .text-button { min-height: 44px; padding-inline: 0; }
+.beginner-starter-offer h2 { margin-bottom: 8px; }
+.beginner-starter-offer > p:not(.eyebrow) { margin-bottom: 12px; color: var(--muted); }
+.beginner-starter-choices { display: grid; gap: 8px; }
+.beginner-starter-choices .button { width: 100%; min-height: 48px; }
+.beginner-starter-keep { margin-top: 8px; }
+.workout-rest-timer { min-width: 0; margin-top: 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--soft); }
+.workout-rest-timer .timer-panel-compact { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.workout-rest-timer .timer-panel-compact .timer-controls { flex-wrap: wrap; }
+.check-in-dose { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
 .retest-prompt, .status-card {
   display: flex;
   align-items: center;
@@ -429,14 +464,10 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
 .technique-practice-item h3 { margin: 0; font-size: 1.05rem; }
 .technique-practice-item p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.35; }
 .practice-guide-button { min-height: 40px; margin-left: -8px; padding: 0 8px; border: 0; background: transparent; color: var(--cobalt); font: inherit; font-weight: inherit; text-align: left; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
-.exercise-heading-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-.exercise-heading-row h3 { margin: 0; font-size: clamp(1.3rem, 3vw, 1.55rem); }
-.support-tag { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: .83rem; line-height: 1.25; }
 .exercise-dose-card { min-width: 0; }
 .exercise-dose-card + .exercise-dose-card { padding-top: 14px; border-top: 1px solid var(--border); }
 .dose-panel { min-width: 0; padding: 10px 0; }
 .dose-panel-highlighted { padding: 16px 18px; border: 1px solid var(--cobalt); border-radius: 6px; background: var(--feature); box-shadow: 3px 4px 0 var(--cobalt); }
-.dose-movement { margin: 0 0 4px; color: var(--cobalt); font-size: .86rem; font-weight: 750; text-transform: uppercase; }
 .set-target {
   display: block;
   max-width: 100%;
@@ -450,7 +481,6 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
 }
 .dose-description { margin: 0; color: var(--text); font-size: .96rem; }
 .range-guidance { margin: 2px 0 8px; color: var(--muted); font-size: .9rem; }
-.exercise-heading-row + .dose-panel { padding-top: 8px; }
 .rest-guidance { margin: 0; color: var(--text); font-size: 1rem; line-height: 1.4; }
 .rest-guidance strong { font-weight: 750; }
 .rest-subcopy { margin: 0; color: var(--muted); font-size: .9rem; }
@@ -741,6 +771,8 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
   .hero-copy h1 { font-size: clamp(2rem, 8vw, 2.6rem); }
   .workout-intro { align-items: flex-start; flex-direction: column; gap: 8px; }
   .day-switcher { width: fit-content; }
+  .workout-route-multiple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workout-route-multiple button { min-height: 48px; }
   .milestone-strip { align-items: flex-start; }
   .tested-max-card { align-items: flex-start; }
   .screen-content { gap: 20px; }

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="description" content="Pull Maxxing v1.5 guided workout at zero pull-ups and on alternating training days.">
+<title>Pull Maxxing v1.5 · Beginner and alternating workouts</title>
+<style>
+@font-face { font-family: Bevan; src: url("../../../src/assets/varsity/type/bevan-regular-latin.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Bevan; src: url("../../../src/assets/varsity/type/bevan-italic-latin.woff2") format("woff2"); font-style: italic; font-display: swap; }
+:root { background: #e9eaf0; color: #17191f; font: 16px/1.45 system-ui, sans-serif; --paper: #fffefa; --cobalt: #1239a0; --soft: #f3f5fb; --muted: #485165; --line: #d8dce5; --yellow: #ffd522; }
+* { box-sizing: border-box; }
+body, h1, h2, h3, h4, p, ol { margin: 0; }
+button, summary { font: inherit; }
+button, summary { cursor: pointer; }
+button, a, summary { overflow-wrap: anywhere; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.wrap { width: min(1248px, calc(100% - 48px)); margin: auto; }
+.review-header { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding-block: 30px 22px; }
+.project { color: var(--cobalt); font-size: .875rem; font-weight: 700; }
+.review-header h1 { font: clamp(1.85rem, 4.5vw, 3.1rem)/1.12 Bevan, Georgia, serif; letter-spacing: -.035em; margin: 6px 0 8px; }
+.review-header a { color: var(--cobalt); display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; white-space: nowrap; }
+.examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; padding-block: 6px 28px; }
+.example { min-width: 0; }
+.example h2 { margin-bottom: 8px; font-size: 1.12rem; line-height: 1.3; }
+.phone { background: var(--paper); border: 1px solid #bfc6d6; border-radius: 20px; overflow: hidden; box-shadow: 0 12px 24px #20243b15; }
+.mast { background: var(--cobalt); color: var(--paper); padding: 12px 16px; font: italic 1.45rem/1.2 Bevan, Georgia, serif; }
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 16px; font-size: .875rem; font-weight: 700; color: var(--muted); text-align: center; border-bottom: 1px solid var(--line); }
+.tabs span { padding: 9px 1px 6px; border-bottom: 3px solid transparent; overflow-wrap: anywhere; }
+.tabs [aria-current] { color: var(--cobalt); border-color: currentColor; }
+.content { padding: 16px; }
+.title { color: var(--cobalt); font: 1.6rem/1.18 Bevan, Georgia, serif; letter-spacing: -.025em; }
+.small { color: var(--muted); font-size: .875rem; }
+.goal { margin-top: 5px; }
+.days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.days button, .route button { min-height: 44px; min-width: 44px; border: 1px solid transparent; border-radius: 6px; color: var(--muted); background: transparent; padding: 6px; }
+.days button { border-color: #a8b1c3; line-height: 1.25; }
+.days strong, .days span { display: block; }
+.days button:hover, .route button:hover { background: var(--soft); }
+.days [aria-pressed="true"], .route [aria-current="step"] { color: var(--cobalt); border-color: currentColor; background: var(--soft); font-weight: 700; }
+.order-panel { margin: 14px 0 12px; padding: 8px; border-radius: 8px; background: var(--soft); }
+.order { margin: 0 0 4px 6px; font-size: 1rem; font-weight: 700; line-height: 1.25; }
+.route { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.23fr) minmax(0, 1fr); gap: 4px; align-items: stretch; padding: 0; margin: 0; list-style: none; }
+.route button { display: flex; align-items: center; gap: 4px; text-align: left; width: 100%; height: 100%; font-size: .875rem; line-height: 1.22; }
+.route .number { color: var(--cobalt); font-weight: 700; }
+.route [aria-current="step"] { background: var(--paper); }
+.panel { padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.panel h4 { color: var(--cobalt); font: 1.19rem/1.2 Bevan, Georgia, serif; margin-bottom: 6px; }
+.panel p + p { margin-top: 7px; }
+.panel .dose { margin-block: 9px; padding: 9px 11px; border: 1px solid var(--cobalt); border-radius: 6px; background: var(--yellow); color: var(--cobalt); font-size: 1.23rem; font-weight: 750; }
+.dose small { font-size: .875rem; font-weight: 500; }
+.panel details { padding-top: 2px; }
+.panel details summary { color: var(--cobalt); min-height: 44px; padding-block: 10px; font-weight: 650; }
+.alternate { display: inline-block; min-width: 44px; min-height: 44px; padding: 8px 0; border: 0; background: transparent; color: var(--cobalt); text-align: left; text-decoration: underline; text-underline-offset: 3px; font-weight: 650; }
+.warm-up-art { display: block; width: min(100%, 210px); margin: 8px auto 0; height: auto; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.controls button { min-height: 44px; min-width: 44px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink, #17191f); font-weight: 700; padding: 8px 10px; }
+.controls [data-next] { flex: 1; background: var(--cobalt); color: var(--paper); }
+.controls [data-next]:hover { background: #0e2d7f; }
+.controls [data-back]:hover { background: var(--soft); }
+.example-note { color: var(--muted); font-size: .875rem; margin-top: 9px; }
+@media (max-width: 1040px) { .examples { grid-template-columns: repeat(2, minmax(0, 398px)); justify-content: center; } }
+@media (max-width: 690px) { .wrap { width: calc(100% - 24px); } .review-header { display: block; padding-block: 16px 10px; } .examples { grid-template-columns: minmax(0, 398px); } }
+</style>
+</head>
+<body>
+<header class="wrap review-header">
+  <div>
+    <p class="project">Pull Maxxing v1.5 · Guided workout</p>
+    <h1>Beginner workout and Days A and B</h1>
+    <p>Open any step, try the beginner fallback, or switch training days.</p>
+  </div>
+  <a href="../../V1_5_WORKOUT_PLAN.md">Read the plan</a>
+</header>
+<main class="wrap examples" aria-label="Workout examples"></main>
+<template id="example">
+  <section class="example">
+    <h2 data-example-title></h2>
+    <div class="phone">
+      <div class="mast">Pull Maxxing</div>
+      <div class="tabs"><span aria-current="page">Workout</span><span>Learn</span><span>Progress</span></div>
+      <div class="content">
+        <h3 class="title">Today’s workout</h3>
+        <p class="goal small" data-goal></p>
+        <div class="days" role="group" aria-label="Training day">
+          <button type="button" data-day="A"><strong>Day A</strong><span class="small">Longer sets</span></button>
+          <button type="button" data-day="B"><strong>Day B</strong><span class="small">Short sets</span></button>
+        </div>
+        <nav class="order-panel">
+          <h4 class="order">Workout order</h4>
+          <ol class="route" role="list">
+            <li><button type="button" data-step="0"><span class="number" aria-hidden="true">1</span><span>Warm up</span></button></li>
+            <li><button type="button" data-step="1"><span class="number" aria-hidden="true">2</span><span>Working sets</span></button></li>
+            <li><button type="button" data-step="2"><span class="number" aria-hidden="true">3</span><span>Check in</span></button></li>
+          </ol>
+        </nav>
+        <div class="panel" data-panel>
+          <h4 tabindex="-1">Warm up</h4>
+          <p data-warm-up></p>
+          <img class="warm-up-art" src="../../../src/assets/varsity/warm-up.webp" width="768" height="512" alt="">
+        </div>
+        <div class="panel" data-panel>
+          <h4 tabindex="-1" data-movement></h4>
+          <p class="small" data-purpose></p>
+          <p class="dose"><span data-dose></span> <small data-dose-unit></small></p>
+          <p data-cue></p>
+          <p class="small" data-rest></p>
+          <details>
+            <summary data-detail-label></summary>
+            <p class="small" data-detail></p>
+          </details>
+          <button class="alternate" type="button" data-alternate hidden></button>
+        </div>
+        <div class="panel" data-panel>
+          <h4 tabindex="-1">Check in</h4>
+          <p>How did your working sets feel?</p>
+          <p class="small">Comfortable · About right · Difficult · Changed today</p>
+        </div>
+        <div class="controls">
+          <button type="button" data-back>Back</button>
+          <button type="button" data-next></button>
+        </div>
+      </div>
+    </div>
+    <p class="example-note" data-example-note></p>
+  </section>
+</template>
+<script>
+const sessions = {
+  negative: {
+    movement: "Foot-supported negatives",
+    purpose: "Working sets · Build your first pull-up",
+    dose: "2 sets of 2",
+    unit: "about 3 sec per rep",
+    cue: "Keep foot support throughout the descent. Use easy rows if you can’t lower smoothly.",
+    rest: "Rest until you’re ready to repeat clean reps.",
+    detailLabel: "Check your setup",
+    detail: "Use a stable step beneath a secure bar. Start at the top, keep a foot supported and lower smoothly to straight arms. End the set if you lose control.",
+    alternate: "rows",
+    alternateLabel: "Use easy rows",
+  },
+  rows: {
+    movement: "Easy inverted rows",
+    purpose: "Working sets · Build your first pull-up",
+    dose: "2 sets of 4",
+    unit: "",
+    cue: "Use an angle that leaves room for a couple more clean reps.",
+    rest: "Rest until you’re ready to repeat clean reps.",
+    detailLabel: "Make rows easier",
+    detail: "Use a secure, higher bar so your body stays more upright. End the set if you can’t keep the same range.",
+    alternate: "negative",
+    alternateLabel: "Use supported negatives",
+  },
+  A: {
+    title: "Day A · Longer sets",
+    note: "Current app example at max 10. Day A starts with a longer set.",
+    movement: "Strict pull-ups",
+    purpose: "Working sets · Longer first set",
+    dose: "7 · 5 · 5",
+    unit: "reps per set",
+    cue: "Start with 7 reps, then do 5 reps in each of the next two sets.",
+    rest: "Rest 3–5 min between sets. Take longer if needed.",
+    detailLabel: "Form cue",
+    detail: "Start with straight arms, bring your chin above the bar, then lower under control.",
+  },
+  B: {
+    title: "Day B · Short sets",
+    note: "Current app example at max 10. Day B repeats the same shorter set.",
+    movement: "Strict pull-ups",
+    purpose: "Working sets · Repeatable short sets",
+    dose: "5 sets of 3",
+    unit: "",
+    cue: "Aim for the same clean range and pace across all five sets.",
+    rest: "Rest 2–3 min between sets. Take longer if needed.",
+    detailLabel: "Form cue",
+    detail: "Start with straight arms, bring your chin above the bar, then lower under control.",
+  },
+};
+const examples = [
+  { start: "negative", title: "Starting at zero", goal: "Goal · 1 clean pull-up | Tested max · 0", note: "One main movement. Easy rows are available if support or control is limited." },
+  { start: "A", goal: "Goal · 15 clean in a row | Tested max · 10" },
+  { start: "B", goal: "Goal · 15 clean in a row | Tested max · 10" },
+];
+const template = document.querySelector("#example");
+const gallery = document.querySelector(".examples");
+
+function mountExample({ start, title, goal, note }) {
+  const example = template.content.firstElementChild.cloneNode(true);
+  const setText = (field, value) => { example.querySelector(`[data-${field}]`).textContent = value; };
+  const panels = Array.from(example.querySelectorAll("[data-panel]"));
+  const route = Array.from(example.querySelectorAll("[data-step]"));
+  const days = Array.from(example.querySelectorAll("[data-day]"));
+  const next = example.querySelector("[data-next]");
+  const back = example.querySelector("[data-back]");
+  const alternate = example.querySelector("[data-alternate]");
+  let activeStep = 1;
+
+  function openStep(index, focus = true) {
+    activeStep = index;
+    panels.forEach((panel, position) => { panel.hidden = position !== index; });
+    route.forEach((step, position) => {
+      if (position === index) step.setAttribute("aria-current", "step");
+      else step.removeAttribute("aria-current");
+    });
+    back.hidden = index === 0;
+    next.hidden = index === 2;
+    next.textContent = ["Go to working sets", "Go to check-in", ""][index];
+    if (focus) panels[index].querySelector("h4").focus();
+  }
+
+  function showSession(key) {
+    const session = sessions[key];
+    setText("example-title", session.title ?? title);
+    setText("example-note", session.note ?? note);
+    setText("movement", session.movement);
+    setText("purpose", session.purpose);
+    setText("dose", session.dose);
+    setText("dose-unit", session.unit);
+    setText("cue", session.cue);
+    setText("rest", session.rest);
+    setText("detail-label", session.detailLabel);
+    setText("detail", session.detail);
+    alternate.hidden = !session.alternate;
+    alternate.dataset.alternate = session.alternate ?? "";
+    setText("alternate", session.alternateLabel ?? "");
+    example.querySelector("details").open = false;
+    days.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.day === key)));
+  }
+
+  setText("goal", goal);
+  setText("warm-up", start === "negative"
+    ? "Move gently for 5–10 min. Check your setup before starting the working sets."
+    : "Move gently for 5–10 min. Try a few easy reps of today’s movement if they feel comfortable.");
+  const order = example.querySelector(".order");
+  order.id = `order-${start}`;
+  example.querySelector(".order-panel").setAttribute("aria-labelledby", order.id);
+  example.querySelector(".days").hidden = start === "negative";
+  route.forEach((step, index) => step.addEventListener("click", () => openStep(index)));
+  days.forEach((button) => button.addEventListener("click", () => {
+    if (button.getAttribute("aria-pressed") === "true") return;
+    showSession(button.dataset.day);
+    openStep(0, false);
+  }));
+  back.addEventListener("click", () => openStep(activeStep - 1));
+  next.addEventListener("click", () => openStep(activeStep + 1));
+  alternate.addEventListener("click", () => {
+    showSession(alternate.dataset.alternate);
+    openStep(1);
+  });
+  gallery.append(example);
+  showSession(start);
+  openStep(1, false);
+}
+
+examples.forEach(mountExample);
+</script>
+</body>
+</html>

@@ -14,6 +14,7 @@ import {
   writeSnapshot,
   type StorageLike,
 } from "./storage";
+import type { Progress } from "./training/model";
 
 class MemoryStorage implements StorageLike {
   value: string | null = null;
@@ -37,12 +38,25 @@ class MemoryStorage implements StorageLike {
   }
 }
 
+function legacyV4Raw(progress: Progress, revision: number): string {
+  const value = JSON.parse(serializeSnapshot(makeSnapshot(progress, revision))) as {
+    version: number;
+    progress: Record<string, unknown>;
+  };
+  value.version = 4;
+  delete value.progress["beginnerMovement"];
+  delete value.progress["beginnerPlans"];
+  delete value.progress["beginnerRowSetup"];
+  delete value.progress["beginnerStarterOffer"];
+  return JSON.stringify(value);
+}
+
 describe("versioned local storage", () => {
   it("reads missing, valid, damaged, future-version, and unavailable data distinctly", () => {
     const storage = new MemoryStorage();
     expect(readSnapshot(storage)).toEqual({ status: "missing", raw: null });
     storage.value = JSON.stringify(makeSnapshot(createProgress(7, 10), 4));
-    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 4, revision: 4 } });
+    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 5, revision: 4 } });
     storage.value = "{";
     expect(readSnapshot(storage).status).toBe("invalid");
     storage.value = JSON.stringify({ ...makeSnapshot(createProgress(7, 10), 4), version: 3 });
@@ -122,10 +136,69 @@ describe("versioned local storage", () => {
     const expectedRaw = storage.value;
     const imported = makeSnapshot(createProgress(12, 20), 900);
     const result = await restoreSnapshot(storage, imported, expectedRaw);
-    expect(result).toMatchObject({ status: "restored", snapshot: { version: 4, revision: 6, progress: { testedMax: 12 } } });
+    expect(result).toMatchObject({ status: "restored", snapshot: { version: 5, revision: 6, progress: { testedMax: 12 } } });
   });
 
-  it("round-trips qualitative v4 history without retaining numeric actuals", () => {
+  it("reads and upgrades a v4 beginner save without changing its active workout or history", async () => {
+    const progress = createProgress(0, 10, "legacy-active");
+    const legacyPlan = {
+      day: "solo" as const,
+      exercises: [
+        { movement: "assisted" as const, targets: [5, 5] },
+        { movement: "rows" as const, targets: [6, 6] },
+      ],
+    };
+    progress.prescriptions.solo = legacyPlan;
+    progress.activeWorkout!.displayedPrescription = legacyPlan;
+    progress.testCycleDays.solo.prescription = legacyPlan;
+    const legacyHistory: WorkoutEntry = {
+      kind: "workout",
+      id: "legacy-checkin",
+      workoutId: "older-workout",
+      completedAt: 5,
+      day: "solo",
+      testedMax: 0,
+      target: { kind: "milestone", reps: 1 },
+      prescription: legacyPlan,
+      testCycle: 0,
+      outcome: { kind: "about-right", completion: "as-planned" },
+      wasLighterWeek: false,
+      assistanceLevel: 1,
+      rowHeightLevel: 0,
+      assistanceMethod: "foot",
+      assistanceSetup: "Same stable foot support",
+      rowSetup: "Same safely secured bar height",
+    };
+    progress.history = [legacyHistory];
+    const raw = legacyV4Raw(progress, 8);
+    const storage = new MemoryStorage();
+    storage.value = raw;
+
+    const result = readSnapshot(storage);
+    expect(result).toMatchObject({
+      status: "valid",
+      snapshot: {
+        version: 5,
+        revision: 8,
+        progress: {
+          beginnerMovement: null,
+          beginnerStarterOffer: true,
+          prescriptions: { solo: legacyPlan },
+          activeWorkout: { id: "legacy-active", displayedPrescription: legacyPlan },
+          history: [legacyHistory],
+        },
+      },
+      raw,
+    });
+
+    if (result.status !== "valid") throw new Error("Expected a readable v4 save");
+    const migrated = await transactSnapshot(storage, 8, (current) => ({ ...current, retestDeferredUntil: 123 }), raw);
+    expect(migrated.status).toBe("saved");
+    expect(storage.value).toContain('"version":5');
+    expect(readSnapshot(storage)).toMatchObject({ status: "valid", snapshot: { version: 5, revision: 9 } });
+  });
+
+  it("round-trips qualitative v5 history without retaining numeric actuals", () => {
     const progress = createProgress(7, 10, "active-workout");
     const prescription = { day: "solo" as const, exercises: [{ movement: "strict" as const, targets: [2, 2, 2, 2, 2, 2] }] };
     const entry: WorkoutEntry = {
@@ -153,6 +226,7 @@ describe("versioned local storage", () => {
     expect(restored.status).toBe("valid");
     if (restored.status !== "valid") throw new Error("Expected the v4 snapshot to decode");
     expect(restored.snapshot.revision).toBe(7);
+    expect(restored.snapshot.version).toBe(5);
     expect(restored.snapshot.progress.history[0]).toMatchObject({
       outcome: { kind: "comfortable", completion: "as-planned" },
       prescription,

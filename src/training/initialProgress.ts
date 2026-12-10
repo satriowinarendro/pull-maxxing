@@ -65,5 +65,12 @@ export function createProgress(max: number, now: number, workoutId?: string): Pr
     testCycleChanged: { solo: false, A: false, B: false },
     undoReceipt: null,
     history: [],
+    beginnerMovement: max <= 2 ? "negative" : null,
+    beginnerPlans: {
+      negative: max <= 2 ? prescriptions.solo : null,
+      rows: null,
+    },
+    beginnerRowSetup: null,
+    beginnerStarterOffer: false,
   };
 }
