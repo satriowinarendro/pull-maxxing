@@ -14,6 +14,12 @@ Release evidence: Node 24.22.3; `npm ci`, typecheck, lint, 115 unit tests, 14 in
 
 Additional manual device checks, including narrow-width and enlarged-text review, were deferred at the owner's direction. The release is recorded complete based on the available verification and publication evidence; those checks are not recorded as run.
 
+## v1.5 release · Complete
+
+Released 10 December 2026. Source merge commit `7ada20d732258464862d28260727837fd113e74a` is on `main` via [merged PR #2](https://github.com/satriowinarendro/pull-maxxing/pull/2); its tree matches the reviewed candidate commit `a4f75bbd43fde001704dbb418cb4f4887abbd641`. GitHub Pages published artifact commit `8ade68094674b63aac20d97d542a56eb215e050a`. The [Pages build record](https://api.github.com/repos/satriowinarendro/pull-maxxing/pages/builds/1451280268) reports `built`; the [Pages deployment run](https://github.com/satriowinarendro/pull-maxxing/actions/runs/48554153588) succeeded. [Live app](https://satriowinarendro.github.io/pull-maxxing/)
+
+Release evidence: Node 24.22.3; typecheck, lint, 119 unit tests, 16 integration tests, production build, and `git diff --check` passed. The live page serves the reviewed hashed JS and CSS. An isolated Chromium smoke at 390 × 844 verified max 7 → six strict doubles → About right → refresh with the saved check-in and tested max restored → Learn → Progress. The progress history showed the saved outcome; the guide image, bundled font, JS and CSS loaded on the public `/pull-maxxing/` base path, and no browser exceptions occurred. The primary separately verified the max 0 negatives/rows switch-back/save flow, both yellow max 4 work panels in order, and max 10 Day B selection against the live build. Local preview layout checks at 320, 390 and 430 px and at 320 px with enlarged text found no horizontal overflow.
+
 ## v1.0.0 release · Complete
 
 Released 30 November 2026. The `v1.0.0` tag identifies source commit `1be7664`. GitHub Pages published artifact commit `f0f5b6f` from `gh-pages` after a local `npm run deploy`. [Source tag](https://github.com/satriowinarendro/pull-maxxing/tree/v1.0.0) · [Pages deployment](https://github.com/satriowinarendro/pull-maxxing/actions/runs/46422304924) · [Live app](https://satriowinarendro.github.io/pull-maxxing/)
