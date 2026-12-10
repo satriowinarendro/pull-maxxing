@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="description" content="Three Pull Maxxing workout designs with a single-line step indicator.">
+<title>Pull Maxxing · Workout wizard drafts</title>
+<style>
+@font-face {
+  font-family: Bevan;
+  src: url("../../../src/assets/varsity/type/bevan-regular-latin.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: Bevan;
+  src: url("../../../src/assets/varsity/type/bevan-italic-latin.woff2") format("woff2");
+  font-style: italic;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+:root {
+  --paper: #fffefa;
+  --ink: #17191f;
+  --muted: #485165;
+  --cobalt: #1239a0;
+  --deep: #0e2d7f;
+  --yellow: #ffd522;
+  --wash: #f3f5fb;
+  --rule: #d8dce5;
+  color: var(--ink);
+  background: #e9eaf0;
+  font: 16px/1.45 system-ui, sans-serif;
+}
+body, h1, h2, h3, h4, p, ol { margin: 0; }
+button, summary { font: inherit; }
+button, summary { cursor: pointer; }
+button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.skip-link { position: absolute; inset: 6px auto auto 10px; z-index: 2; background: var(--paper); padding: 12px; color: var(--cobalt); }
+.skip-link:not(:focus) { clip-path: inset(100%); }
+.wrap { width: min(1248px, calc(100% - 48px)); margin-inline: auto; }
+.board-header { padding-block: 32px 20px; }
+.brand-line { font-size: .875rem; font-weight: 750; color: var(--cobalt); }
+.board-header h1 { font: clamp(1.85rem, 4.4vw, 3.2rem)/1.14 Bevan, Georgia, serif; letter-spacing: -.035em; margin: 7px 0 9px; }
+.board-header p { max-width: 60ch; }
+.drafts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding-block: 8px 32px; }
+.draft, .phone, .session, .step { min-width: 0; }
+.draft-title { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.draft-title span { font: 1rem/1.3 Bevan, Georgia, serif; color: var(--cobalt); }
+.draft-title h2 { font-size: 1.14rem; line-height: 1.25; }
+.phone { border: 1px solid #bfc6d6; border-radius: 19px; overflow: clip; background: var(--paper); box-shadow: 0 12px 24px #20243b15; }
+.mast { padding: 12px 17px; background: var(--cobalt); color: var(--paper); font: italic 1.48rem/1.15 Bevan, Georgia, serif; }
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 16px; border-bottom: 1px solid var(--rule); color: var(--muted); text-align: center; font-size: .875rem; font-weight: 700; }
+.tabs span { padding: 9px 2px 6px; border-bottom: 3px solid transparent; overflow-wrap: anywhere; }
+.tabs [aria-current] { border-color: currentColor; color: var(--cobalt); }
+.session { display: flex; flex-direction: column; min-height: 570px; }
+.content { padding: 16px 18px 8px; }
+.session-title { font: 1.56rem/1.18 Bevan, Georgia, serif; color: var(--cobalt); letter-spacing: -.027em; }
+.secondary { font-size: .875rem; color: var(--muted); }
+.goal { margin-top: 5px; }
+.progress { margin-block: 15px 16px; }
+.progress-count { font-size: .875rem; font-weight: 700; line-height: 1.25; }
+.track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; list-style: none; }
+.track li { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; }
+.track li:not(:last-child)::after { position: absolute; inset: 8px auto auto 50%; width: 100%; height: 1px; background: #94a0b8; content: ""; }
+.dot { box-sizing: border-box; display: grid; place-items: center; position: relative; z-index: 1; width: 12px; height: 12px; margin: 2px 0; border: 1px solid #61718f; border-radius: 50%; background: var(--paper); color: var(--paper); }
+.past .dot { background: #a9b4c8; }
+.track [aria-current] .dot { background: var(--cobalt); border-color: var(--cobalt); outline: 2px solid #d4dff9; outline-offset: 2px; }
+.track-name { color: var(--muted); font-size: .875rem; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.track [aria-current] .track-name { color: var(--cobalt); font-weight: 750; }
+[data-variant="a"] .progress { display: grid; grid-template-columns: minmax(65px, 1fr) auto; align-items: center; gap: 12px; }
+[data-variant="a"] .track { width: min(100%, 144px); }
+[data-variant="a"] .progress-count { grid-column: 2; grid-row: 1; }
+[data-variant="a"] .track { grid-column: 1; grid-row: 1; }
+[data-variant="a"] .step, [data-variant="c"] .step { padding-top: 14px; border-top: 1px solid var(--rule); }
+[data-variant="b"] .progress { padding: 10px 5px 9px; border-radius: 7px; background: var(--wash); }
+[data-variant="b"] .dot { background-color: var(--wash); }
+[data-variant="b"] .past .dot { background-color: #a9b4c8; }
+[data-variant="b"] .track [aria-current] .dot { background-color: var(--cobalt); }
+[data-variant="c"] .progress { display: grid; grid-template-columns: auto minmax(56px, 1fr); align-items: center; gap: 11px; }
+[data-variant="c"] .track { width: min(100%, 112px); }
+[data-variant="c"] .track li:not(:last-child)::after { inset-block-start: 6px; }
+[data-variant="c"] .dot { width: 9px; height: 9px; }
+[data-variant="c"] .track [aria-current] .dot { outline-offset: 1px; }
+.movement { color: var(--cobalt); font: 1.23rem/1.22 Bevan, Georgia, serif; margin-bottom: 8px; overflow-wrap: anywhere; }
+.dose { background: var(--yellow); border: 1px solid var(--cobalt); border-radius: 6px; color: var(--cobalt); padding: 10px 11px; margin: 9px 0 12px; }
+.dose strong { display: block; font: 1.32rem/1.18 Bevan, Georgia, serif; }
+.dose p { margin-top: 4px; color: var(--ink); font-size: .875rem; }
+.rest { font-weight: 700; margin-block: 4px 5px; }
+.cue { color: var(--muted); font-size: .875rem; }
+.form { margin-top: 4px; }
+.form summary { display: list-item; min-height: 44px; padding-block: 11px; font-size: .875rem; color: var(--cobalt); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.form p { color: var(--muted); font-size: .875rem; }
+.warm-art { display: block; width: min(100%, 246px); height: auto; margin: 9px auto 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 18px 14px; }
+.actions button, .outcomes button { min-width: 44px; min-height: 44px; padding: 8px 10px; border: 1px solid #707a8d; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: .875rem; font-weight: 700; line-height: 1.22; overflow-wrap: anywhere; }
+.actions button:hover, .outcomes button:hover { background: var(--wash); }
+.actions .next { flex: 1 1 150px; color: var(--paper); background: var(--cobalt); border-color: var(--cobalt); }
+.actions .next:hover { background: var(--deep); }
+.actions .skip { flex-basis: 100%; border: 0; padding-inline: 6px; background: transparent; color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
+[data-variant="c"] .actions { margin-top: auto; position: sticky; bottom: 0; padding-top: 12px; background: var(--wash); border-top: 1px solid var(--rule); }
+.outcomes { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 10px; }
+.outcomes button { text-align: left; }
+.choice-status { margin-top: 8px; }
+.draft-note { font-size: .875rem; color: var(--muted); margin-top: 10px; }
+@media (max-width: 1000px) {
+  .drafts { grid-template-columns: repeat(2, minmax(0, 398px)); align-items: start; justify-content: center; }
+}
+@media (max-width: 674px) {
+  .wrap { width: calc(100% - 24px); }
+  .board-header { padding-block: 18px 12px; }
+  .drafts { grid-template-columns: minmax(0, 398px); gap: 26px; }
+  .session { min-height: 0; }
+  [data-variant="c"] .session { min-height: 530px; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#drafts">Skip to design options</a>
+<header class="wrap board-header">
+  <p class="brand-line">Pull Maxxing · Workout design drafts</p>
+  <h1>Three ways through a workout</h1>
+  <p>Each opens on strict pull-ups for comparison. Use the buttons under the exercise to try the full flow.</p>
+</header>
+<main class="wrap drafts" id="drafts"></main>
+<template id="phone">
+  <section class="draft">
+    <header class="draft-title"><span data-letter></span><h2 data-draft-title></h2></header>
+    <div class="phone">
+      <div class="mast">Pull Maxxing</div>
+      <div class="tabs"><span aria-current="page">Workout</span><span>Learn</span><span>Progress</span></div>
+      <div class="session">
+        <div class="content">
+          <h3 class="session-title">Today’s workout</h3>
+          <p class="secondary goal">Goal · 5 clean pull-ups · Tested max · 4</p>
+          <div class="progress" role="group" aria-label="Workout progress">
+            <p class="progress-count"></p>
+            <ol class="track" role="list"></ol>
+          </div>
+          <section class="step" data-step="0">
+            <h4 class="movement" tabindex="-1">Warm up</h4>
+            <p>Move gently for 5–10 minutes. Try an easy set if it feels comfortable.</p>
+            <img class="warm-art" src="../../../src/assets/varsity/warm-up.webp" width="768" height="512" alt="">
+          </section>
+          <section class="step" data-step="1">
+            <h4 class="movement" tabindex="-1">Strict pull-ups</h4>
+            <div class="dose"><strong>3 sets of 2</strong><p>6 planned reps · Bodyweight</p></div>
+            <p class="rest">Rest 2–3 min between sets</p>
+            <p class="cue">Take longer if needed. Stop the set if your pace or range changes.</p>
+            <details class="form"><summary>View strict pull-up form</summary><p>Start with straight arms, pull until your chin clears the bar, and lower under control.</p></details>
+          </section>
+          <section class="step" data-step="2">
+            <h4 class="movement" tabindex="-1">Assisted pull-ups</h4>
+            <div class="dose"><strong>2 sets of 5</strong><p>10 planned reps · Stable foot support</p></div>
+            <p class="rest">Rest 2–3 min between sets</p>
+            <p class="cue">Keep about two clean reps in reserve. Take more rest if you need it.</p>
+            <details class="form"><summary>View assisted pull-up form</summary><p>Use your usual stable support. Give yourself enough help to keep a smooth pull and descent.</p></details>
+          </section>
+          <section class="step" data-step="3">
+            <h4 class="movement" tabindex="-1">Check in</h4>
+            <p>How did the workout feel?</p>
+            <div class="outcomes">
+              <button type="button">Comfortable</button><button type="button">About right</button>
+              <button type="button">Difficult</button><button type="button">Changed today</button>
+            </div>
+            <p class="choice-status secondary" role="status"></p>
+          </section>
+        </div>
+        <div class="actions">
+          <button type="button" class="back">Back</button>
+          <button type="button" class="next"></button>
+          <button type="button" class="skip">Go to check-in</button>
+        </div>
+      </div>
+    </div>
+    <p class="draft-note" data-note></p>
+  </section>
+</template>
+<script>
+const directions = [
+  { key: "a", title: "Dots and step count", note: "A compact progress line leaves more room for the exercise. The main button names what comes next." },
+  { key: "b", title: "Labeled steps", note: "See the whole order at a glance. Short labels sit under the dots on one line." },
+  { key: "c", title: "Buttons at the bottom", note: "A small progress line up top. Back and the next action sit near your thumb." },
+];
+const stepNames = ["Warm up", "Strict pull-ups", "Assisted pull-ups", "Check in"];
+const shortNames = ["Warm up", "Strict", "Assisted", "Check in"];
+const nextLabels = ["Go to strict pull-ups", "Go to assisted pull-ups", "Go to check-in"];
+const template = document.querySelector("#phone");
+const gallery = document.querySelector("#drafts");
+
+function renderDirection({ key, title, note }) {
+  const draft = template.content.firstElementChild.cloneNode(true);
+  draft.dataset.variant = key;
+  draft.querySelector("[data-letter]").textContent = key.toUpperCase();
+  draft.querySelector("[data-draft-title]").textContent = title;
+  draft.querySelector("[data-note]").textContent = note;
+  const panels = Array.from(draft.querySelectorAll("[data-step]"));
+  const track = draft.querySelector(".track");
+  const count = draft.querySelector(".progress-count");
+  const back = draft.querySelector(".back");
+  const next = draft.querySelector(".next");
+  const skip = draft.querySelector(".skip");
+  let current = 1;
+  let checkInOrigin = 2;
+
+  const markers = stepNames.map((name, index) => {
+    const marker = document.createElement("li");
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.setAttribute("aria-hidden", "true");
+    marker.append(dot);
+    if (key === "b") {
+      const label = document.createElement("span");
+      label.className = "track-name";
+      label.textContent = shortNames[index];
+      marker.append(label);
+    }
+    track.append(marker);
+    marker.setAttribute("aria-label", name);
+    return marker;
+  });
+
+  if (key !== "b") track.setAttribute("aria-hidden", "true");
+  else count.hidden = true;
+
+  function showStep(index, focus = true) {
+    current = index;
+    count.textContent = key === "c" ? `${index + 1} of ${panels.length}` : `Step ${index + 1} of ${panels.length}`;
+    panels.forEach((panel, position) => { panel.hidden = position !== index; });
+    markers.forEach((marker, position) => {
+      marker.classList.toggle("past", position < index);
+      if (position === index) marker.setAttribute("aria-current", "step");
+      else marker.removeAttribute("aria-current");
+    });
+    back.hidden = index === 0;
+    next.hidden = index === panels.length - 1;
+    next.textContent = nextLabels[index] ?? "";
+    skip.hidden = index !== 1;
+    if (focus) panels[index].querySelector(".movement").focus();
+  }
+
+  back.addEventListener("click", () => showStep(current === panels.length - 1 ? checkInOrigin : current - 1));
+  next.addEventListener("click", () => {
+    if (current + 1 === panels.length - 1) checkInOrigin = current;
+    showStep(current + 1);
+  });
+  skip.addEventListener("click", () => {
+    checkInOrigin = current;
+    showStep(panels.length - 1);
+  });
+  draft.querySelectorAll(".outcomes button").forEach((button) => {
+    button.addEventListener("click", () => {
+      draft.querySelector(".choice-status").textContent = `Preview selection · ${button.textContent}`;
+    });
+  });
+  gallery.append(draft);
+  showStep(1, false);
+}
+
+directions.forEach(renderDirection);
+</script>
+</body>
+</html>
