@@ -264,6 +264,8 @@ export function App() {
                 progress={progress}
                 now={now}
                 onSwitchDay={(day) => void controller.dispatch({ type: "SWITCH_DAY", day, now: Date.now() })}
+                onChooseBeginner={(movement, expectedWorkoutId) => void controller.dispatch({ type: "SET_BEGINNER_MOVEMENT", movement, expectedWorkoutId, now: Date.now() })}
+                onKeepBeginnerPlan={() => void controller.dispatch({ type: "DISMISS_BEGINNER_STARTER_OFFER" })}
                 onCheckIn={onCheckIn}
                 onUndo={(eventId) => void controller.dispatch({ type: "UNDO_CHECK_IN", eventId })}
                 onOpenWorkout={(day) => void controller.dispatch({ type: "OPEN_WORKOUT", id: makeId(), now: Date.now(), ...(day ? { day } : {}) })}

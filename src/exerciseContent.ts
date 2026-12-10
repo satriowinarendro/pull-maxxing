@@ -236,7 +236,7 @@ const scapular: ExerciseContent = {
 };
 
 const negative: ExerciseContent = {
-  name: "Negative pull-ups",
+  name: "Foot-supported negatives",
   setup: "Place a stable step within easy reach beneath a secure bar. Use enough foot support to control the lowering.",
   orientation: figure(negativePoses, "Foot-supported top position followed by a return to straight arms."),
   cues: [

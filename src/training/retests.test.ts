@@ -36,6 +36,24 @@ function retest(progress: Progress, max: number, now: number): Progress {
   });
 }
 
+function keepLegacyBeginnerPlan(progress: Progress, rowTargets: number[] = [6, 6], assistedTargets: number[] = [5, 5]): Progress {
+  const prescription = {
+    day: "solo" as const,
+    exercises: [
+      { movement: "assisted" as const, targets: assistedTargets },
+      { movement: "rows" as const, targets: rowTargets },
+    ],
+  };
+  progress.prescriptions.solo = prescription;
+  progress.testCycleDays.solo.prescription = prescription;
+  progress.beginnerMovement = null;
+  progress.beginnerPlans = { negative: null, rows: null };
+  progress.beginnerRowSetup = null;
+  progress.beginnerStarterOffer = false;
+  if (progress.activeWorkout) progress.activeWorkout.displayedPrescription = prescription;
+  return progress;
+}
+
 function selectDay(progress: Progress, day: TrainingDay, now: number): Progress {
   return progress.activeDay === day ? progress : applyTrainingAction(progress, { type: "SWITCH_DAY", day, now });
 }
@@ -203,12 +221,12 @@ describe("v1.4 retest transitions", () => {
     expect(progress.recovery.B).toHaveLength(1);
   });
 
-  it("keeps a smaller assisted dose when a max falls from three to two", () => {
+  it("starts the 0–2 plan when a retest crosses from three reps to two", () => {
     const progress = createProgress(3, 0);
     setTargets(progress, "solo", "assisted", [4, 5]);
     progress.activeWorkout = null;
     const lower = retest(progress, 2, 1);
-    expect(lower.prescriptions.solo?.exercises.find((exercise) => exercise.movement === "assisted")?.targets).toEqual([4, 5]);
+    expect(lower.prescriptions.solo).toEqual({ day: "solo", exercises: [{ movement: "negative", targets: [2, 2] }] });
   });
 
   it("previews the ordinary dose after a lighter week has expired, even without an active workout", () => {
@@ -263,9 +281,7 @@ describe("v1.4 retest transitions", () => {
   });
 
   it("preserves accepted row-height proof when entry reps are lower and the reference label is unchanged", () => {
-    let progress = createProgress(0, 0);
-    setTargets(progress, "solo", "assisted", [8, 8]);
-    setTargets(progress, "solo", "rows", [10, 10]);
+    let progress = keepLegacyBeginnerPlan(createProgress(0, 0), [10, 10], [8, 8]);
     progress = open(progress, "row-cap-one", 1);
     progress = complete(progress, "row-cap-one", 2, "comfortable");
     progress = open(progress, "row-cap-two", 3);
@@ -305,7 +321,7 @@ describe("v1.4 retest transitions", () => {
   });
 
   it("does not reopen unchanged-work prompts after a setup changed and returned", () => {
-    let progress = createProgress(0, 0);
+    let progress = keepLegacyBeginnerPlan(createProgress(0, 0));
     const originalRow = progress.rowSetup;
     progress = applyTrainingAction(progress, { type: "SET_ROW_SETUP", setup: "Changed bar height" });
     progress = applyTrainingAction(progress, { type: "SET_ROW_SETUP", setup: originalRow });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ActiveWorkout, GuideMovement, Movement, Offer, Progress, TrainingDay, WorkoutEntry, WorkoutOutcome } from "../training/model";
+import type { ActiveWorkout, BeginnerStarter, GuideMovement, Movement, Offer, Progress, TrainingDay, WorkoutEntry, WorkoutOutcome } from "../training/model";
 import type { ApplySetupChangeAction } from "../training/progress";
 import { currentPrescription } from "../training/progress";
 import { isAlternatingPlan, isRetestDue } from "../training/model";
@@ -11,11 +11,14 @@ import { OfferCard } from "./OfferCard";
 import { WorkoutCheckIn } from "./WorkoutCheckIn";
 import { ChangedWorkoutScreen } from "./ChangedWorkoutScreen";
 import { ChangedSupportSetupScreen } from "./ChangedSupportSetupScreen";
+import { RestTimer } from "./RestTimer";
 
 interface WorkoutScreenProps {
   progress: Progress;
   now: number;
   onSwitchDay: (day: TrainingDay) => void;
+  onChooseBeginner: (movement: BeginnerStarter, expectedWorkoutId: string | null) => void;
+  onKeepBeginnerPlan: () => void;
   onCheckIn: (outcome: WorkoutOutcome, expected: ActiveWorkout) => void | Promise<boolean>;
   onUndo: (eventId: string) => void;
   onOpenWorkout: (day?: TrainingDay) => void;
@@ -49,6 +52,24 @@ function nextWorkoutLabel(day: TrainingDay): string {
   return day === "solo" ? "Repeat workout" : `Open ${DAY_NAMES[day]} workout`;
 }
 
+function BeginnerStarterOffer({ onChoose, onKeep }: {
+  onChoose: (movement: BeginnerStarter, expectedWorkoutId: string | null) => void;
+  onKeep: () => void;
+}) {
+  return (
+    <section className="panel beginner-starter-offer" aria-labelledby="beginner-starter-title">
+      <p className="eyebrow">Updated beginner workout</p>
+      <h2 id="beginner-starter-title">Choose your next main movement.</h2>
+      <p>Your saved workout and check-ins stay as they are. Choose the movement you want to use for future beginner sessions.</p>
+      <div className="beginner-starter-choices">
+        <button className="button button-primary" type="button" onClick={() => onChoose("negative", null)}>Foot-supported negatives · 2 sets of 2</button>
+        <button className="button" type="button" onClick={() => onChoose("rows", null)}>Easy rows · 2 sets of 4</button>
+      </div>
+      <button className="text-button beginner-starter-keep" type="button" onClick={onKeep}>Keep my current workout</button>
+    </section>
+  );
+}
+
 function DaySwitcher({ day, onSwitchDay }: { day: TrainingDay; onSwitchDay: (day: TrainingDay) => void }) {
   return (
     <fieldset className="day-switcher">
@@ -60,7 +81,7 @@ function DaySwitcher({ day, onSwitchDay }: { day: TrainingDay; onSwitchDay: (day
           className={day === candidate ? "day-button is-selected" : "day-button"}
           aria-pressed={day === candidate}
           onClick={() => onSwitchDay(candidate)}
-        >{DAY_NAMES[candidate]}</button>
+        ><strong>{DAY_NAMES[candidate]}</strong><span>{candidate === "A" ? "Longer sets" : "Short sets"}</span></button>
       ))}
     </fieldset>
   );
@@ -70,6 +91,7 @@ function Confirmation({
   entry,
   progress,
   hasOffer,
+  beginnerStarterOffer,
   onUndo,
   onOpenWorkout,
   onOpenTips,
@@ -79,6 +101,7 @@ function Confirmation({
   entry: WorkoutEntry;
   progress: Progress;
   hasOffer: boolean;
+  beginnerStarterOffer: boolean;
   onUndo: (eventId: string) => void;
   onOpenWorkout: (day?: TrainingDay) => void;
   onOpenTips: () => void;
@@ -97,7 +120,8 @@ function Confirmation({
   const total = entry.prescription.exercises.reduce((sum, exercise) => sum + exercise.targets.reduce((subtotal, target) => subtotal + target, 0), 0);
   const support = entry.prescription.exercises.some((exercise) => exercise.movement === "assisted")
     ? ` · ${assistanceLabel(entry.assistanceMethod ?? progress.assistance).toLowerCase()} support`
-    : " · bodyweight";
+    : entry.prescription.exercises.some((exercise) => exercise.movement === "negative") ? " · foot-supported"
+      : " · bodyweight";
   const primaryDay = progress.activeDay;
   const primaryLabel = entry.day === "solo" ? "Repeat workout" : nextWorkoutLabel(progress.activeDay);
   const strictCap = cap && entry.testedMax >= 3 && entry.testedMax <= 4;
@@ -125,12 +149,13 @@ function Confirmation({
       </div>
       {entry.outcome.kind === "difficult" && <p className="safety-cue">Rest before the next workout. Stop if you feel pain or your form changes.</p>}
       {entry.outcome.kind === "modified" && entry.outcome.category && <p className="history-note">Changed: {entry.outcome.category === "did-less" ? "Did less" : entry.outcome.category === "changed-support" ? "Changed support" : entry.outcome.category === "swapped-movement" ? "Swapped a movement" : "Something else"}.</p>}
-      {(!hasOffer || cap) && (
+      {(!hasOffer || cap) && !beginnerStarterOffer && (
         <div className="button-row saved-primary-row">
           <button className="button button-primary" type="button" onClick={() => onOpenWorkout(primaryDay)}>{primaryLabel}</button>
           {cap && <button className="button" type="button" onClick={onPlanRetest}>Plan a retest</button>}
         </div>
       )}
+      {beginnerStarterOffer && <p className="next-action-copy">Choose your next beginner workout before opening it.</p>}
       {!cap && alternatingDay && <p className="next-action-copy">Open {DAY_NAMES[progress.activeDay]} when you’re ready.</p>}
       {tipsEligible && !hasOffer && (
         <div className="saved-tips-invitation">
@@ -147,13 +172,23 @@ function Confirmation({
   );
 }
 
-function EmptyWorkout({ progress, now, onOpenWorkout, onOpenProgress }: {
+function EmptyWorkout({ progress, now, onOpenWorkout, onOpenProgress, onChooseBeginner, onKeepBeginnerPlan }: {
   progress: Progress;
   now: number;
   onOpenWorkout: () => void;
   onOpenProgress: () => void;
+  onChooseBeginner: (movement: BeginnerStarter, expectedWorkoutId: string | null) => void;
+  onKeepBeginnerPlan: () => void;
 }) {
   const due = isRetestDue(progress, now);
+  if (progress.beginnerStarterOffer) {
+    return (
+      <div className="screen-content training-screen">
+        <BeginnerStarterOffer onChoose={onChooseBeginner} onKeep={onKeepBeginnerPlan} />
+        {due && <p><button className="text-button" type="button" onClick={onOpenProgress}>A fresh clean-rep test is ready in Progress.</button></p>}
+      </div>
+    );
+  }
   return (
     <section className="panel empty-workout" aria-labelledby="ready-title">
       <p className="eyebrow">Ready when you are</p>
@@ -168,6 +203,8 @@ export function WorkoutScreen({
   progress,
   now,
   onSwitchDay,
+  onChooseBeginner,
+  onKeepBeginnerPlan,
   onCheckIn,
   onUndo,
   onOpenWorkout,
@@ -183,6 +220,9 @@ export function WorkoutScreen({
   const [changingSession, setChangingSession] = useState(false);
   const [setupEntry, setSetupEntry] = useState<WorkoutEntry | null>(null);
   const activeWorkout = progress.activeWorkout;
+  const [routePosition, setRoutePosition] = useState<{ workoutId: string; day: TrainingDay; index: number } | null>(null);
+  const activeStepIndex = activeWorkout && routePosition?.workoutId === activeWorkout.id && routePosition.day === activeWorkout.day
+    ? routePosition.index : 0;
   const prescription = activeWorkout?.displayedPrescription ?? currentPrescription(progress, now);
   const milestone = milestoneText(progress.testedMax);
   const alternating = isAlternatingPlan(progress);
@@ -198,9 +238,34 @@ export function WorkoutScreen({
   const title = progress.testedMax === 0 && day === "solo"
     ? "Build your first rep."
     : prescription?.exercises.length === 1
-      ? `${prescription.exercises[0]?.movement === "strict" ? "Strict pull-ups" : prescription.exercises[0]?.movement === "assisted" ? "Assisted pull-ups" : "Inverted rows"}.`
+      ? `${movementLabel[prescription.exercises[0]!.movement]}.`
       : "Today’s workout.";
   const goal = milestone ? `Goal: ${milestone} in a row` : `Goal: maintain ${FINAL_MILESTONE}+`;
+  const routeExercises = prescription?.exercises ?? [];
+  const routeSteps = [
+    { kind: "warmup" as const, label: "Warm up" },
+    ...routeExercises.map((exercise) => ({
+      kind: "movement" as const,
+      movement: exercise.movement,
+      label: routeExercises.length === 1 ? "Working sets" : movementLabel[exercise.movement],
+    })),
+    { kind: "check-in" as const, label: "Check in" },
+  ];
+  const currentStepIndex = Math.min(activeStepIndex, routeSteps.length - 1);
+  const selectedStarter = progress.beginnerMovement;
+  const beginnerStarterActive = progress.testedMax <= 2 && day === "solo" && selectedStarter !== null
+    && (selectedStarter === "negative" || selectedStarter === "rows");
+
+  const openStep = (index: number, focus = true) => {
+    if (!activeWorkout) return;
+    const nextIndex = Math.max(0, Math.min(index, routeSteps.length - 1));
+    setRoutePosition({ workoutId: activeWorkout.id, day: activeWorkout.day, index: nextIndex });
+    if (focus) window.requestAnimationFrame(() => document.getElementById(`workout-step-title-${nextIndex}`)?.focus());
+  };
+  const switchTrainingDay = (nextDay: TrainingDay) => {
+    if (nextDay !== day) setRoutePosition(null);
+    onSwitchDay(nextDay);
+  };
 
   if (!activeWorkout && confirmed && setupEntry) {
     return <ChangedSupportSetupScreen
@@ -220,12 +285,14 @@ export function WorkoutScreen({
           entry={confirmed}
           progress={progress}
           hasOffer={offer !== null}
+          beginnerStarterOffer={progress.beginnerStarterOffer}
           onUndo={onUndo}
           onOpenWorkout={onOpenWorkout}
           onOpenTips={onOpenTips}
           onPlanRetest={onPlanRetest}
           onUseChangedSetup={() => setSetupEntry(confirmed)}
         />
+        {progress.beginnerStarterOffer && <BeginnerStarterOffer onChoose={onChooseBeginner} onKeep={onKeepBeginnerPlan} />}
         {offer && <OfferCard offer={offer} progress={progress} onAccept={onAcceptOffer} onDecline={onDeclineOffer} />}
       </div>
     );
@@ -247,7 +314,14 @@ export function WorkoutScreen({
     />;
   }
 
-  if (!prescription || !activeWorkout) return <EmptyWorkout progress={progress} now={now} onOpenWorkout={() => onOpenWorkout()} onOpenProgress={onOpenProgress} />;
+  if (!prescription || !activeWorkout) return <EmptyWorkout
+    progress={progress}
+    now={now}
+    onOpenWorkout={() => onOpenWorkout()}
+    onOpenProgress={onOpenProgress}
+    onChooseBeginner={onChooseBeginner}
+    onKeepBeginnerPlan={onKeepBeginnerPlan}
+  />;
 
   return (
     <div className="screen-content training-screen">
@@ -255,54 +329,114 @@ export function WorkoutScreen({
         <div className="workout-intro-title">
           <div className="workout-title-row">
             <p className="eyebrow">Today’s workout{alternating ? ` · ${DAY_NAMES[day]}` : ""}</p>
-            <button className="text-button warmup-link" type="button" onClick={onWarmup}>Warm up</button>
           </div>
           <h1>{title}</h1>
           <p className="workout-goal-line">{goal} · Tested max: {progress.testedMax}</p>
         </div>
-        {alternating && <DaySwitcher day={day} onSwitchDay={onSwitchDay} />}
+        {alternating && <DaySwitcher day={day} onSwitchDay={switchTrainingDay} />}
       </header>
 
       {lighter && progress.lighterWeekEndsAt !== null && <p className="status-note">Lighter week ends {formatDate(progress.lighterWeekEndsAt)}. Your usual plan returns then.</p>}
 
-      {progress.testedMax <= 4 && <section className="technique-practice" aria-labelledby="technique-practice-title">
-        <h2 id="technique-practice-title">Practice</h2>
-        <div className="technique-practice-item">
-          <h3><button className="practice-guide-button" type="button" aria-label="Scapular pull-up form guide" onClick={() => onOpenGuide("scapular")}>Scapular pull-ups</button></h3>
-          <p className="practice-dose">3 easy reps; gently draw your shoulders down with straight arms.</p>
+      <nav className="workout-order-panel" aria-label="Workout order">
+        <h2 className="workout-order-title">Workout order</h2>
+        <ol className={routeSteps.length > 3 ? "workout-route workout-route-multiple" : "workout-route"}>
+          {routeSteps.map((step, index) => (
+            <li key={`${step.kind}-${"movement" in step ? step.movement : ""}`}>
+              <button
+                type="button"
+                aria-current={index === currentStepIndex ? "step" : undefined}
+                onClick={() => openStep(index)}
+              >
+                <span className="workout-route-number" aria-hidden="true">{index + 1}</span>
+                <span>{step.label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <section className="workout-route-step" hidden={currentStepIndex !== 0} aria-labelledby="workout-step-title-0">
+        <h2 className="workout-step-title" id="workout-step-title-0" tabIndex={-1}>Warm up</h2>
+        <p>{selectedStarter === "negative"
+          ? "Move gently for 5–10 min. Check your stable step and bar setup before the working sets."
+          : "Move gently for 5–10 min. Try a few easy reps of today’s movement if they feel comfortable."}</p>
+        <button className="text-button warmup-guide-step-link" type="button" onClick={onWarmup}>Warm-up guide</button>
+        <div className="workout-step-actions">
+          <button className="button button-primary" type="button" onClick={() => openStep(1)}>Go to working sets</button>
         </div>
-        {progress.testedMax <= 2 && <div className="technique-practice-item">
-          <h3><button className="practice-guide-button" type="button" aria-label="Foot-supported negative form guide" onClick={() => onOpenGuide("negative")}>Foot-supported negatives</button></h3>
-          <p className="practice-dose">2 easy reps; use a stable step checked by a coach or trusted adult.</p>
-        </div>}
-      </section>}
+      </section>
 
-      {progress.testedMax === 1 && <p className="optional-single-note">One fresh strict rep is optional. Stop if it feels slow.</p>}
-      {progress.testedMax === 2 && <p className="optional-single-note">One or two separated strict singles are optional. Stop if the first feels slow.</p>}
+      {prescription.exercises.map((exercise, index) => {
+        const routeIndex = index + 1;
+        const alternateMovement: BeginnerStarter | null = selectedStarter === "negative" ? "rows"
+          : selectedStarter === "rows" ? "negative" : null;
+        const movementPurpose = beginnerStarterActive
+          ? "Working sets · Build your first pull-up"
+          : alternating
+            ? day === "A" ? "Working sets · Longer first set" : "Working sets · Repeatable short sets"
+            : null;
+        return (
+          <section
+            key={`workout-route-${index}`}
+            className="workout-route-step"
+            hidden={currentStepIndex !== routeIndex}
+            aria-labelledby={`workout-step-title-${routeIndex}`}
+          >
+            <h2
+              className="workout-step-title workout-step-title-movement"
+              id={`workout-step-title-${routeIndex}`}
+              tabIndex={-1}
+            >{movementLabel[exercise.movement]}</h2>
+            {movementPurpose && <p className="workout-step-subtitle">{movementPurpose}</p>}
+            <ExerciseCard
+              key={index}
+              movement={exercise.movement}
+              targets={exercise.targets}
+              rest={rest}
+              assistance={setupMethod}
+              assistanceSetup={setupAssistance}
+              rowSetup={setupRow}
+              highlightedDose
+              beginnerRows={beginnerStarterActive && selectedStarter === "rows" && exercise.movement === "rows"}
+              onOpenGuide={onOpenGuide}
+            />
+            {beginnerStarterActive && alternateMovement && (
+              <div className="beginner-movement-choice">
+                <p>{selectedStarter === "negative" ? "No stable step or smooth descent? Try easy rows." : "Ready to try a supported descent?"} Choose before your first set. After starting, use Changed today to log swaps or Difficult if the work is too hard.</p>
+                <button className="text-button" type="button" onClick={() => onChooseBeginner(alternateMovement, activeWorkout.id)}>
+                  {alternateMovement === "rows" ? "Use easy rows" : "Use supported negatives"}
+                </button>
+              </div>
+            )}
+            <div className="workout-step-actions">
+              <button className="button" type="button" onClick={() => openStep(routeIndex - 1)}>Back</button>
+              <button className="button button-primary" type="button" onClick={() => openStep(routeIndex + 1)}>
+                {routeIndex + 1 === routeSteps.length - 1 ? "Go to check in" : "Next movement"}
+              </button>
+            </div>
+          </section>
+        );
+      })}
 
-      <section className="exercise-list" aria-label="Strength plan">
-        {progress.testedMax <= 4 && <h2 className="strength-heading">Strength</h2>}
-        {prescription.exercises.map((exercise, index) => (
-          <ExerciseCard
-            key={exercise.movement}
-            movement={exercise.movement}
-            targets={exercise.targets}
-            rest={rest}
-            assistance={setupMethod}
-            assistanceSetup={setupAssistance}
-            rowSetup={setupRow}
-            isFirst={index === 0}
-            highlightedDose={index === 0}
-            showMovementHeading={prescription.exercises.length > 1 && progress.testedMax > 0}
-            showMovementGuideLink={progress.testedMax === 0}
-            workoutKey={`${activeWorkout.id}-${day}`}
-            onOpenGuide={onOpenGuide}
-          />
-        ))}
+      <div className="workout-rest-timer" hidden={routeSteps[currentStepIndex]?.kind === "warmup"}>
+        <RestTimer key={`${activeWorkout.id}-${day}`} startMinutes={rest.minimum} compact />
+      </div>
+
+      <section className="workout-route-step" hidden={currentStepIndex !== routeSteps.length - 1} aria-labelledby={`workout-step-title-${routeSteps.length - 1}`}>
+        <h2 className="workout-step-title" id={`workout-step-title-${routeSteps.length - 1}`} tabIndex={-1}>Check in</h2>
+        <WorkoutCheckIn
+          key={`${activeWorkout.id}:${activeWorkout.day}:${activeWorkout.testCycle}:${activeWorkout.wasLighterWeek}`}
+          workout={activeWorkout}
+          onCheckIn={(outcome) => onCheckIn(outcome, activeWorkout)}
+          onStartChanged={() => setChangingSession(true)}
+        />
+        <div className="workout-step-actions">
+          <button className="button" type="button" onClick={() => openStep(routeSteps.length - 2)}>Back to working sets</button>
+        </div>
       </section>
 
       <div className="workout-help-link"><button className="text-button" type="button" onClick={onOpenTips}>Form and rest tips</button></div>
-      <WorkoutCheckIn key={`${activeWorkout.id}:${activeWorkout.day}:${activeWorkout.testCycle}:${activeWorkout.wasLighterWeek}`} workout={activeWorkout} onCheckIn={(outcome) => onCheckIn(outcome, activeWorkout)} onStartChanged={() => setChangingSession(true)} />
       <details className="schedule-details">
         <summary>Weekly schedule</summary>
         <p>{progress.testedMax <= 4

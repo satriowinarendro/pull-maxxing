@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { HistoryEntry, Progress } from "../training/model";
 import { isRetestDue } from "../training/model";
 import { matchesRetestContext, previewRetest, retestPlanLabel, type RetestContext, type RetestPreview } from "../training/retests";
-import { feedbackLabel } from "../training/labels";
+import { feedbackLabel, movementLabel } from "../training/labels";
 import { FINAL_MILESTONE, formatTargets, lighterPrescription, nextMilestone, parseMaxInput } from "../training/program";
 import { RetestPreparation } from "./RetestPreparation";
 import { WorkoutExerciseSummary } from "./WorkoutExerciseSummary";
@@ -153,7 +153,7 @@ function RetestFlow({ open, progress, revision, now, onRetest, onBack }: {
   };
   const formatPlan = (prescription: RetestPreview["displayedPrescription"]) => {
     if (!prescription) return "No workout available";
-    return prescription.exercises.map((exercise) => `${exercise.movement === "strict" ? "Strict pull-ups" : exercise.movement === "assisted" ? "Assisted pull-ups" : "Inverted rows"} · ${formatTargets(exercise.targets)}`).join("; ");
+    return prescription.exercises.map((exercise) => `${movementLabel[exercise.movement]} · ${formatTargets(exercise.targets)}`).join("; ");
   };
 
   const alternating = preview?.prescriptions.A !== null && preview?.prescriptions.A !== undefined

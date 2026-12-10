@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import type { ActiveWorkout, Feedback, WorkoutOutcome } from "../training/model";
+import { formatTargets } from "../training/program";
+import { movementLabel } from "../training/labels";
 
 const choices: { kind: Feedback; detail: string }[] = [
   { kind: "comfortable", detail: "As planned · room for about 2 more." },
@@ -40,7 +42,8 @@ export function WorkoutCheckIn({ workout, onCheckIn, onStartChanged }: WorkoutCh
 
   return (
     <section className="check-in" aria-label="Workout check-in">
-      <h2 id="check-in-title">Quick check-in</h2>
+      <h2 id="check-in-title">How did your working sets feel?</h2>
+      <p className="check-in-dose">{workout.displayedPrescription.exercises.map((exercise) => `${movementLabel[exercise.movement]} · ${formatTargets(exercise.targets)}`).join("; ")}</p>
       <div className="feedback-grid">
         {choices.map(({ kind, detail }) => (
           <button

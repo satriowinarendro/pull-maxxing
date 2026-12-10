@@ -11,4 +11,5 @@ export const movementLabel: Record<Movement, string> = {
   strict: "Strict pull-ups",
   assisted: "Assisted pull-ups",
   rows: "Inverted rows",
+  negative: "Foot-supported negatives",
 };

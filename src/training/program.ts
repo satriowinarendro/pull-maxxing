@@ -1,4 +1,4 @@
-import type { ExercisePrescription, Prescription, Progress, TrainingDay } from "./model";
+import type { BeginnerStarter, ExercisePrescription, Prescription, Progress, TrainingDay } from "./model";
 import { emptyPrescriptions } from "./model";
 
 export const DAY_NAMES: Record<TrainingDay, string> = {
@@ -46,6 +46,13 @@ function exercise(movement: ExercisePrescription["movement"], ...targets: number
   return { movement, targets };
 }
 
+export function beginnerStarterPrescription(movement: BeginnerStarter): Prescription {
+  const targets = movement === "negative" ? [2, 2] : [4, 4];
+  return { day: "solo", exercises: [exercise(movement, ...targets)] };
+}
+
+export const BEGINNER_ROW_STARTER_SETUP = "Higher bar, more upright angle";
+
 function roundRep(value: number): number {
   return Math.max(1, Math.floor(value + 0.5));
 }
@@ -53,10 +60,7 @@ function roundRep(value: number): number {
 export function initialPrescriptions(max: number): Progress["prescriptions"] {
   const prescriptions = emptyPrescriptions();
   if (max <= 2) {
-    prescriptions.solo = {
-      day: "solo",
-      exercises: [exercise("assisted", 5, 5), exercise("rows", 6, 6)],
-    };
+    prescriptions.solo = beginnerStarterPrescription("negative");
   } else if (max <= 4) {
     prescriptions.solo = {
       day: "solo",

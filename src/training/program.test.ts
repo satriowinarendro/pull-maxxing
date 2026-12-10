@@ -28,9 +28,9 @@ describe("baseline input and milestones", () => {
   });
 
   it.each([
-    [0, "solo", [["assisted", [5, 5]], ["rows", [6, 6]]]],
-    [1, "solo", [["assisted", [5, 5]], ["rows", [6, 6]]]],
-    [2, "solo", [["assisted", [5, 5]], ["rows", [6, 6]]]],
+    [0, "solo", [["negative", [2, 2]]]],
+    [1, "solo", [["negative", [2, 2]]]],
+    [2, "solo", [["negative", [2, 2]]]],
     [3, "solo", [["strict", [1, 1, 1]], ["assisted", [5, 5]]]],
     [4, "solo", [["strict", [2, 2, 2]], ["assisted", [5, 5]]]],
     [5, "solo", [["strict", [2, 2, 2, 2]]]],
@@ -144,11 +144,14 @@ describe("progression ceilings", () => {
     }
   });
 
-  it("offers movement choices for beginner work with the intended default", () => {
+  it("repeats supported negatives and progresses rows only when the row starter is selected", () => {
     for (const max of [0, 1, 2]) {
       const options = nextHarderOffers(createProgress(max, 0), "solo");
-      expect(options.map((option) => option.movement)).toEqual(["assisted", "rows"]);
-      expect(nextHarderOffer(createProgress(max, 0), "solo")?.movement).toBe("assisted");
+      expect(options).toEqual([]);
+      const rows = createProgress(max, 0);
+      rows.prescriptions.solo = { day: "solo", exercises: [{ movement: "rows", targets: [4, 4] }] };
+      expect(nextHarderOffers(rows, "solo").map((option) => option.movement)).toEqual(["rows"]);
+      expect(nextHarderOffer(rows, "solo")?.movement).toBe("rows");
     }
     for (const max of [3, 4]) {
       const options = nextHarderOffers(createProgress(max, 0), "solo");
@@ -180,6 +183,10 @@ describe("progression ceilings", () => {
 
   it("progresses assisted reps and rows through every set step before changing setup", () => {
     const assistance = createProgress(0, 0);
+    assistance.prescriptions.solo = {
+      day: "solo",
+      exercises: [{ movement: "assisted", targets: [5, 5] }],
+    };
     const assistanceSteps = [[6, 5], [6, 6], [7, 6], [7, 7], [8, 7], [8, 8]];
     for (const expected of assistanceSteps) {
       const candidate = nextHarderOffers(assistance, "solo").find((offer) => offer.movement === "assisted");
@@ -195,7 +202,8 @@ describe("progression ceilings", () => {
     expect(nextHarderOffers(assistance, "solo").find((offer) => offer.movement === "assisted")?.kind).toBe("sets");
 
     const rows = createProgress(0, 0);
-    const rowSteps = [[7, 6], [7, 7], [8, 7], [8, 8], [9, 8], [9, 9], [10, 9], [10, 10]];
+    rows.prescriptions.solo = { day: "solo", exercises: [{ movement: "rows", targets: [4, 4] }] };
+    const rowSteps = [[5, 4], [5, 5], [6, 5], [6, 6], [7, 6], [7, 7], [8, 7], [8, 8], [9, 8], [9, 9], [10, 9], [10, 10]];
     for (const expected of rowSteps) {
       const candidate = nextHarderOffers(rows, "solo").find((offer) => offer.movement === "rows");
       expect(candidate?.kind).toBe("sets");
@@ -204,7 +212,7 @@ describe("progression ceilings", () => {
       rows.prescriptions.solo!.exercises.find((exercise) => exercise.movement === "rows")!.targets = expected;
     }
     const easierAngle = nextHarderOffers(rows, "solo").find((offer) => offer.movement === "rows");
-    expect(easierAngle).toMatchObject({ kind: "sets", rowHeightLevel: 1, prescription: { exercises: [{ movement: "assisted" }, { movement: "rows", targets: [6, 6] }] } });
+    expect(easierAngle).toMatchObject({ kind: "sets", rowHeightLevel: 1, prescription: { exercises: [{ movement: "rows", targets: [6, 6] }] } });
     rows.rowHeightLevel = 1;
     rows.prescriptions.solo!.exercises.find((exercise) => exercise.movement === "rows")!.targets = [6, 6];
     expect(nextHarderOffers(rows, "solo").find((offer) => offer.movement === "rows")?.kind).toBe("sets");

@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="description" content="Compare three mobile layouts for the Pull Maxxing v1.5 workout.">
+<title>Pull Maxxing v1.5 · Workout layouts</title>
+<style>
+@font-face {
+  font-family: Bevan;
+  src: url("../../../src/assets/varsity/type/bevan-regular-latin.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: Bevan;
+  src: url("../../../src/assets/varsity/type/bevan-italic-latin.woff2") format("woff2");
+  font-style: italic;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+:root {
+  color: #20243b;
+  background: #e9eaf0;
+  font: 16px/1.45 system-ui, sans-serif;
+}
+body, h1, h2, h3, h4, p, ol { margin: 0; }
+button, summary { font: inherit; }
+button { cursor: pointer; }
+button:active { transform: translateY(1px); }
+button, a, summary { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #2457c0; outline-offset: 3px; }
+[hidden] { display: none !important; }
+.skip { position: absolute; inset: 8px auto auto 8px; z-index: 2; padding: 12px; background: white; }
+.skip:not(:focus) { clip-path: inset(100%); }
+.wrap { width: min(1248px, calc(100% - 48px)); margin-inline: auto; }
+.board-header { padding-block: 35px 25px; display: flex; justify-content: space-between; align-items: end; gap: 24px; }
+.project { color: #344481; font-size: .875rem; font-weight: 700; }
+.board-header h1 { font: clamp(2rem, 5vw, 3.35rem)/1.12 Bevan, Georgia, serif; margin-block: 8px 10px; letter-spacing: -.035em; }
+.board-header p { max-width: 58ch; }
+.board-header a { color: #243b86; white-space: nowrap; font-weight: 650; display: inline-flex; align-items: center; min-height: 44px; }
+.directions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding-block: 8px 36px; align-items: start; }
+.direction { min-width: 0; }
+.direction-heading { display: flex; align-items: baseline; gap: 10px; margin-bottom: 11px; }
+.direction-heading h2 { font-size: 1.22rem; line-height: 1.25; letter-spacing: -.02em; }
+.letter { color: #465582; font: 1rem/1.3 Bevan, Georgia, serif; }
+.phone {
+  --paper: #fffefa;
+  --ink: #202439;
+  --muted: #4c5569;
+  --accent: #1239a0;
+  --line: #d8deea;
+  --soft: #eaf0fc;
+  --yellow: #ffd522;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid #bfc6d6;
+  border-radius: 22px;
+  overflow: hidden;
+  min-height: 780px;
+  box-shadow: 0 14px 28px #20243b12;
+}
+.phone h3, .phone h4 { line-height: 1.16; }
+.phone h3 { font-size: 1.16rem; }
+.phone h4 { font-size: 1.05rem; }
+.phone p + p { margin-top: 6px; }
+.phone-head { padding: 13px 20px 12px; font-size: .875rem; font-weight: 750; border-bottom: 1px solid var(--line); }
+.phone-body { padding: 20px 20px 22px; }
+.phone-title { font: 1.66rem/1.18 Bevan, Georgia, serif; letter-spacing: -.035em; }
+.goal { font-size: .875rem; color: var(--muted); margin-top: 7px; }
+.small { font-size: .875rem; color: var(--muted); line-height: 1.4; }
+.number { font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.summary-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.summary-row::-webkit-details-marker { display: none; }
+.summary-row::after { content: "+"; font-size: 1.25rem; line-height: 1; font-weight: 500; flex: none; }
+details[open] > .summary-row::after { content: "−"; }
+.detail-body { padding-bottom: 12px; }
+.detail-body p + p { margin-top: 7px; }
+.exercise { padding-block: 12px; }
+.exercise + .exercise { border-top: 1px solid var(--line); }
+.exercise h4 + p { margin-top: 5px; }
+.reps { font-size: 1.3rem; line-height: 1.22; font-weight: 750; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.reps small { font-size: .875rem; font-weight: 500; letter-spacing: 0; }
+.direction-note { margin-top: 14px; color: #434b63; font-size: .875rem; max-width: 44ch; }
+.direction-note strong { color: #20243b; }
+.sheet .phone-head { color: #fff; background: #1239a0; font-family: Bevan, Georgia, serif; font-weight: 400; }
+.sheet .phone-title, .sheet .number { color: var(--accent); }
+.sheet .steps { padding: 0; margin-top: 17px; list-style: none; border-top: 1px solid var(--line); }
+.sheet .steps > li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding-block: 9px; border-bottom: 1px solid var(--line); }
+.sheet .steps > li > .number { padding-top: 12px; }
+.sheet .step-title { font-weight: 750; font-size: 1rem; }
+.sheet .summary-row { justify-content: start; }
+.sheet .summary-row::after { margin-left: auto; }
+.start { border: 1px solid #e1bd11; background: var(--yellow); color: #292403; padding: 2px 7px; border-radius: 3px; font-size: .875rem; font-weight: 700; }
+.working-title { padding-top: 9px; }
+.sheet .exercise { padding-block: 10px; }
+.sheet .check-label { padding-top: 3px; }
+.rest { padding: 9px 10px; background: var(--soft); margin-top: 4px; border-radius: 5px; }
+.direct { display: grid; gap: 4px; }
+.walk {
+  --paper: #fffefa;
+  --ink: #17191f;
+  --muted: #485165;
+  --accent: #1239a0;
+  --accent-hover: #0e2d7f;
+  --line: #d8dce5;
+  --soft: #f3f5fb;
+  --yellow: #ffd522;
+}
+.walk .phone-head { color: var(--paper); background: var(--accent); font: italic 1.45rem/1.2 Bevan, Georgia, serif; border-bottom: 0; }
+.mock-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 16px; color: var(--muted); text-align: center; font-size: .875rem; font-weight: 700; border-bottom: 1px solid var(--line); }
+.mock-tabs span { padding: 10px 2px 7px; border-bottom: 3px solid transparent; }
+.mock-tabs [aria-current] { color: var(--accent); border-color: currentColor; }
+.walk .phone-title { color: var(--accent); }
+.walk .phone-body { padding: 16px; }
+.route { list-style: none; padding: 0; margin: 3px 0 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 9px; }
+.route button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 7px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 3px 7px;
+  color: var(--muted);
+  background: transparent;
+  font-size: .875rem;
+}
+.route button:hover { background: var(--soft); }
+.route [aria-current="step"] { color: var(--accent); border-color: currentColor; background: var(--soft); font-weight: 700; }
+.route .number { color: var(--accent); }
+.route-note { display: block; color: var(--muted); font-weight: 500; }
+.focus-card { border: 1px solid var(--line); padding: 14px 16px; border-radius: 8px; }
+.focus-card h3 { color: var(--accent); font: 1.25rem/1.2 Bevan, Georgia, serif; margin-bottom: 7px; }
+.focus-card p + .reps { margin-top: 12px; }
+.focus-card .small + .small { margin-top: 8px; }
+.warmup-art { display: block; width: min(100%, 246px); height: auto; border-radius: 6px; margin: 10px auto 0; }
+.focus-card .working-dose { margin: 10px 0 12px; padding: 10px 12px; background: var(--yellow); color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; }
+.step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 15px; }
+.step-actions button {
+  border-radius: 6px;
+  border: 1px solid transparent;
+  padding: 10px 12px;
+  min-height: 48px;
+  min-width: 44px;
+  color: var(--ink);
+  background: transparent;
+  font-weight: 650;
+}
+.step-actions [data-next] { flex: 1; background: var(--accent); color: var(--paper); }
+.step-actions [data-next]:hover { background: var(--accent-hover); }
+.step-actions [data-prev]:hover, .step-actions [data-skip]:hover { background: var(--soft); }
+.step-actions [data-skip] { flex-basis: 100%; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.walk .work-label { margin: 16px 0 5px; color: var(--accent); font: 1.125rem/1.25 Bevan, Georgia, serif; }
+.blocks {
+  --paper: #f7f6ef;
+  --ink: #1e382d;
+  --muted: #435a4d;
+  --accent: #245340;
+  --line: #d5ddcc;
+  --soft: #e3ecdf;
+}
+.blocks .phone-head { color: #fff; background: #244d3d; }
+.blocks .phone-title { font-family: Georgia, serif; font-size: 2rem; font-weight: 700; }
+.block-list { display: grid; list-style: none; padding: 0; gap: 12px; margin-top: 18px; }
+.block { border: 1px solid #cbd7c8; border-radius: 12px; background: #fdfcf6; padding: 9px 13px 10px; }
+.block .summary-row { font-weight: 750; }
+.block .block-step { display: flex; align-items: baseline; gap: 8px; }
+.block .block-step .number { color: #466752; }
+.block .detail-body { padding-top: 8px; padding-bottom: 0; }
+.block-training { background: #fff1b8; border-color: #c9b86f; --line: #d3c48a; --muted: #4c4c30; }
+.block-training .block-step { margin-block: 4px 5px; }
+.block-training .exercise { padding-block: 10px; }
+.block-training .rest { background: #f3e3a4; margin-top: 0; }
+.block-check { background: var(--soft); }
+@media (max-width: 1050px) {
+  .directions { grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: center; }
+}
+@media (max-width: 690px) {
+  .wrap { width: calc(100% - 24px); }
+  .board-header { align-items: start; flex-direction: column; gap: 6px; padding-block: 17px 14px; }
+  .directions { grid-template-columns: minmax(0, 390px); row-gap: 30px; }
+  .phone { min-height: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:active { transform: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#options">Skip to layout options</a>
+<header class="wrap board-header">
+  <div>
+    <p class="project">Pull Maxxing v1.5</p>
+    <h1>Today’s workout, three ways</h1>
+    <p>The same two-exercise session in each mockup. Try opening the warm-up or stepping through the guided workout.</p>
+  </div>
+  <a href="../../V1_5_WORKOUT_PLAN.md">Read the v1.5 plan</a>
+</header>
+
+<main class="wrap directions" id="options">
+  <section class="direction" aria-labelledby="sheet-title">
+    <div class="direction-heading"><span class="letter">A</span><h2 id="sheet-title">Workout sheet</h2></div>
+    <div class="phone sheet">
+      <div class="phone-head">Pull Maxxing</div>
+      <div class="phone-body">
+        <div class="phone-title">Today’s workout</div>
+        <p class="goal">Goal · 5 clean in a row &nbsp; | &nbsp; Tested max · 4</p>
+        <ol class="steps" role="list">
+          <li>
+            <span class="number" aria-hidden="true">1</span>
+            <div>
+              <details id="sheet-warmup">
+                <summary class="summary-row"><span class="step-title">Warm up</span><span class="start">Start here</span></summary>
+                <div class="detail-body small"><p>Follow gentle movement with one short, easy set. Use familiar support if a strict pull-up feels hard.</p><p>Rest until your breathing settles.</p></div>
+              </details>
+              <p class="small">Move gently for 5–10 min.</p>
+            </div>
+          </li>
+          <li>
+            <span class="number" aria-hidden="true">2</span>
+            <div>
+              <details>
+                <summary class="summary-row"><span class="step-title">Practice <span class="small">· Optional</span></span></summary>
+                <div class="detail-body small"><p>Keep your arms straight and gently draw your shoulders away from your ears.</p></div>
+              </details>
+              <p class="small">Scapular pull-ups · 3 easy reps</p>
+            </div>
+          </li>
+          <li>
+            <span class="number" aria-hidden="true">3</span>
+            <div>
+              <h3 class="working-title">Working sets</h3>
+              <article class="exercise">
+                <h4>First · Strict pull-ups</h4>
+                <p class="reps">3 · 2 · 2 <small>reps per set</small></p>
+              </article>
+              <article class="exercise">
+                <h4>Then · Assisted pull-ups</h4>
+                <p class="reps">2 sets of 5</p>
+                <p class="small">Use your usual stable foot support.</p>
+              </article>
+              <div class="rest small">Rest 2–3 min between sets. Take longer if needed.</div>
+            </div>
+          </li>
+          <li>
+            <span class="number" aria-hidden="true">4</span>
+            <div class="direct">
+              <details>
+                <summary class="summary-row"><span class="step-title">Check in</span></summary>
+                <div class="detail-body small">Comfortable · About right · Difficult · Changed today</div>
+              </details>
+              <p class="small check-label">After your working sets.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </div>
+    <p class="direction-note"><strong>Yellow marks the starting point.</strong> Both exercises use the same typography and spacing. The full sequence stays visible.</p>
+  </section>
+
+  <section class="direction" aria-labelledby="walk-title">
+    <div class="direction-heading"><span class="letter">B</span><h2 id="walk-title">Guided workout</h2></div>
+    <div class="phone walk" data-walkthrough>
+      <div class="phone-head">Pull Maxxing</div>
+      <div class="mock-tabs"><span aria-current="page">Workout</span><span>Learn</span><span>Progress</span></div>
+      <div class="phone-body">
+        <div class="phone-title">Today’s workout</div>
+        <p class="goal">Goal · 5 clean in a row &nbsp; | &nbsp; Tested max · 4</p>
+        <h3 class="work-label">Workout order</h3>
+        <ol class="route" role="list">
+          <li><button type="button" data-jump="0" aria-current="step"><span class="number" aria-hidden="true">1</span><span class="route-label">Warm up</span></button></li>
+          <li><button type="button" data-jump="1"><span class="number" aria-hidden="true">2</span><span><span class="route-label">Technique</span><span class="route-note">Optional</span></span></button></li>
+          <li><button type="button" data-jump="2"><span class="number" aria-hidden="true">3</span><span class="route-label">Strict pull-ups</span></button></li>
+          <li><button type="button" data-jump="3"><span class="number" aria-hidden="true">4</span><span class="route-label">Assisted pull-ups</span></button></li>
+          <li><button type="button" data-jump="4"><span class="number" aria-hidden="true">5</span><span class="route-label">Check in</span></button></li>
+        </ol>
+        <div class="focus-card" data-panel>
+          <h3 tabindex="-1">Warm up</h3>
+          <p>Move gently for 5–10 min, then do one short, easy set.</p>
+          <img class="warmup-art" src="../../../src/assets/varsity/warm-up.webp" width="768" height="512" alt="">
+        </div>
+        <div class="focus-card" data-panel hidden>
+          <h3 tabindex="-1">Technique practice</h3>
+          <p class="small">Optional · Scapular pull-ups</p>
+          <p class="reps">3 easy reps</p>
+          <p>Keep your arms straight and gently draw your shoulders away from your ears.</p>
+          <p class="small">Your check-in is based on your working sets.</p>
+        </div>
+        <div class="focus-card" data-panel hidden>
+          <h3 tabindex="-1">Strict pull-ups</h3>
+          <p class="small">Working sets · First exercise</p>
+          <p class="reps working-dose">3 · 2 · 2 <small>reps per set</small></p>
+          <p>Rest 2–3 min between sets. Take longer if needed.</p>
+          <p class="small">Keep reps clean. Stop if your pace or range changes.</p>
+        </div>
+        <div class="focus-card" data-panel hidden>
+          <h3 tabindex="-1">Assisted pull-ups</h3>
+          <p class="small">Working sets · Second exercise</p>
+          <p class="reps working-dose">2 sets of 5</p>
+          <p>Use your usual stable foot support.</p>
+          <p class="small">Rest 2–3 min between sets. Take longer if needed.</p>
+        </div>
+        <div class="focus-card" data-panel hidden>
+          <h3 tabindex="-1">Check in</h3>
+          <p>How did your working sets feel?</p>
+          <p class="small">Comfortable · About right · Difficult · Changed today</p>
+        </div>
+        <div class="step-actions">
+          <button type="button" data-prev hidden>Back</button>
+          <button type="button" data-next>Go to technique practice</button>
+          <button type="button" data-skip>Skip technique</button>
+        </div>
+      </div>
+    </div>
+    <p class="direction-note"><strong>The app’s cobalt and cream palette.</strong> Cobalt marks navigation. Yellow highlights the dose on each working-set step.</p>
+  </section>
+
+  <section class="direction" aria-labelledby="blocks-title">
+    <div class="direction-heading"><span class="letter">C</span><h2 id="blocks-title">Workout blocks</h2></div>
+    <div class="phone blocks">
+      <div class="phone-head">Pull Maxxing</div>
+      <div class="phone-body">
+        <div class="phone-title">Today’s workout</div>
+        <p class="goal">Goal · 5 clean in a row &nbsp; | &nbsp; Tested max · 4</p>
+        <ol class="block-list" role="list">
+          <li class="block">
+            <details id="blocks-warmup">
+              <summary class="summary-row"><span class="block-step"><span class="number" aria-hidden="true">1</span> Get ready</span></summary>
+              <div class="detail-body small"><p>After moving gently, try one short, easy set. Rest until your breathing settles.</p><p><strong>Optional technique.</strong> Do 3 easy scapular pull-ups with straight arms.</p></div>
+            </details>
+            <p class="small"><strong>Start with a warm-up.</strong> Move gently for 5–10 min.</p>
+            <p class="small">Optional · 3 easy scapular pull-ups</p>
+          </li>
+          <li class="block block-training">
+            <div class="block-step"><span class="number" aria-hidden="true">2</span><h3>Working sets</h3></div>
+            <article class="exercise">
+              <h4>First · Strict pull-ups</h4>
+              <p class="reps">3 · 2 · 2 <small>reps per set</small></p>
+            </article>
+            <article class="exercise">
+              <h4>Then · Assisted pull-ups</h4>
+              <p class="reps">2 sets of 5</p>
+              <p class="small">Use your usual stable foot support.</p>
+            </article>
+            <div class="rest small">Rest 2–3 min between sets. Take longer if needed.</div>
+          </li>
+          <li class="block block-check">
+            <details>
+              <summary class="summary-row"><span class="block-step"><span class="number" aria-hidden="true">3</span> Check in</span></summary>
+              <div class="detail-body small">Comfortable · About right · Difficult · Changed today</div>
+            </details>
+            <p class="small">After your working sets.</p>
+          </li>
+        </ol>
+      </div>
+    </div>
+    <p class="direction-note"><strong>Yellow marks all working sets.</strong> Warm-up and optional technique share one preparation block. Both prescriptions sit on the same surface.</p>
+  </section>
+</main>
+
+<script>
+const walkthrough = document.querySelector("[data-walkthrough]");
+const steps = Array.from(walkthrough.querySelectorAll("[data-jump]"));
+const panels = Array.from(walkthrough.querySelectorAll("[data-panel]"));
+const previous = walkthrough.querySelector("[data-prev]");
+const next = walkthrough.querySelector("[data-next]");
+const skip = walkthrough.querySelector("[data-skip]");
+const nextActions = ["Go to technique practice", "Go to working sets", "Go to assisted pull-ups", "Go to check-in"];
+let current = 0;
+
+function showStep(index) {
+  current = index;
+  steps.forEach((step, position) => {
+    if (position === index) step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
+    panels[position].hidden = position !== index;
+  });
+  previous.hidden = index === 0;
+  next.hidden = index === steps.length - 1;
+  skip.hidden = index !== 0;
+  next.textContent = nextActions[index] ?? "";
+  panels[index].querySelector("h3").focus();
+}
+
+steps.forEach((step, index) => step.addEventListener("click", () => showStep(index)));
+previous.addEventListener("click", () => showStep(current - 1));
+next.addEventListener("click", () => showStep(current + 1));
+skip.addEventListener("click", () => showStep(2));
+</script>
+</body>
+</html>

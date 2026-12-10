@@ -46,9 +46,11 @@ describe("qualitative completion comparison", () => {
   });
 
   it("captures the assistance and row progression levels shown on the workout", () => {
-    const { progress, entry } = checkIn(createProgress(0, 0, "beginner"));
+    let beginner = createProgress(0, 0, "beginner");
+    beginner = applyTrainingAction(beginner, { type: "SET_BEGINNER_MOVEMENT", movement: "rows", expectedWorkoutId: "beginner", now: 1 });
+    const { progress, entry } = checkIn(beginner);
     if (entry.kind !== "workout") throw new Error("Missing workout entry");
-    expect(entry).toMatchObject({ assistanceLevel: 1, rowHeightLevel: 0, assistanceSetup: "Same stable foot support", rowSetup: "Same safely secured bar height" });
+    expect(entry).toMatchObject({ assistanceLevel: 1, rowHeightLevel: 0, assistanceSetup: "Same stable foot support", rowSetup: "Higher bar, more upright angle" });
     expect(progress.lastComparableDoses.solo).toMatchObject({ assistanceLevel: 1, rowHeightLevel: 0 });
 
     const changedLevel: Progress = { ...progress, rowHeightLevel: 1 };
@@ -69,7 +71,7 @@ describe("qualitative completion comparison", () => {
   });
 
   it("requires the same relevant support reference and level for assisted work", () => {
-    const { progress, entry } = checkIn(createProgress(0, 0, "assisted"));
+    const { progress, entry } = checkIn(createProgress(3, 0, "assisted"));
     const changedSetup: Progress = {
       ...progress,
       assistanceSetups: { ...progress.assistanceSetups, foot: "Different foot height" },
