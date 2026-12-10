@@ -6,6 +6,14 @@ For the next release, use the [v1.1 execution plan](V1_1_PLAN.md) and its [water
 
 Build the mobile-first pull-up coach specified in the [PRD](PRD.md). Use the [creative direction](CREATIVE_DIRECTION.md) and both screen boards as the UI references. The production target is [GitHub Pages](https://satriowinarendro.github.io/pull-maxxing/).
 
+## v1.4 release · Complete
+
+Released 10 December 2026. Source commit `5c0dd14d8c94df630d301f4d18c6b58fc1de95e3` is on `main` via [merged PR #1](https://github.com/satriowinarendro/pull-maxxing/pull/1). GitHub Pages published artifact commit `454c8204d07496a511859fae01421a66e5b29f0b`; the [Pages build record](https://api.github.com/repos/satriowinarendro/pull-maxxing/pages/builds/1433717609) reports `built`. [Live app](https://satriowinarendro.github.io/pull-maxxing/)
+
+Release evidence: Node 24.22.3; `npm ci`, typecheck, lint, 115 unit tests, 14 integration tests, and the production build passed. The live smoke flow confirmed max 7 → six sets of 2 → About right → refresh with saved progress restored → Learn → Progress. The public page and its JavaScript and CSS assets returned HTTP 200 and matched the tested build.
+
+Additional manual device checks, including narrow-width and enlarged-text review, were deferred at the owner's direction. The release is recorded complete based on the available verification and publication evidence; those checks are not recorded as run.
+
 ## v1.0.0 release · Complete
 
 Released 30 November 2026. The `v1.0.0` tag identifies source commit `1be7664`. GitHub Pages published artifact commit `f0f5b6f` from `gh-pages` after a local `npm run deploy`. [Source tag](https://github.com/satriowinarendro/pull-maxxing/tree/v1.0.0) · [Pages deployment](https://github.com/satriowinarendro/pull-maxxing/actions/runs/46422304924) · [Live app](https://satriowinarendro.github.io/pull-maxxing/)
