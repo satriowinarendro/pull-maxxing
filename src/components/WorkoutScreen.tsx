@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ActiveWorkout, BeginnerStarter, GuideMovement, Movement, Offer, Progress, TrainingDay, WorkoutEntry, WorkoutOutcome } from "../training/model";
 import type { ApplySetupChangeAction } from "../training/progress";
 import { currentPrescription } from "../training/progress";
@@ -11,7 +11,13 @@ import { OfferCard } from "./OfferCard";
 import { WorkoutCheckIn } from "./WorkoutCheckIn";
 import { ChangedWorkoutScreen } from "./ChangedWorkoutScreen";
 import { ChangedSupportSetupScreen } from "./ChangedSupportSetupScreen";
-import { RestTimer } from "./RestTimer";
+
+const progressMovementLabel: Record<Movement, string> = {
+  strict: "Strict",
+  assisted: "Assisted",
+  negative: "Negatives",
+  rows: "Rows",
+};
 
 interface WorkoutScreenProps {
   progress: Progress;
@@ -221,6 +227,7 @@ export function WorkoutScreen({
   const [setupEntry, setSetupEntry] = useState<WorkoutEntry | null>(null);
   const activeWorkout = progress.activeWorkout;
   const [routePosition, setRoutePosition] = useState<{ workoutId: string; day: TrainingDay; index: number } | null>(null);
+  const checkInOrigin = useRef<number | null>(null);
   const activeStepIndex = activeWorkout && routePosition?.workoutId === activeWorkout.id && routePosition.day === activeWorkout.day
     ? routePosition.index : 0;
   const prescription = activeWorkout?.displayedPrescription ?? currentPrescription(progress, now);
@@ -243,13 +250,14 @@ export function WorkoutScreen({
   const goal = milestone ? `Goal: ${milestone} in a row` : `Goal: maintain ${FINAL_MILESTONE}+`;
   const routeExercises = prescription?.exercises ?? [];
   const routeSteps = [
-    { kind: "warmup" as const, label: "Warm up" },
+    { kind: "warmup" as const, fullName: "Warm up", progressLabel: "Warm up" },
     ...routeExercises.map((exercise) => ({
       kind: "movement" as const,
       movement: exercise.movement,
-      label: routeExercises.length === 1 ? "Working sets" : movementLabel[exercise.movement],
+      fullName: movementLabel[exercise.movement],
+      progressLabel: progressMovementLabel[exercise.movement],
     })),
-    { kind: "check-in" as const, label: "Check in" },
+    { kind: "check-in" as const, fullName: "Check in", progressLabel: "Check in" },
   ];
   const currentStepIndex = Math.min(activeStepIndex, routeSteps.length - 1);
   const selectedStarter = progress.beginnerMovement;
@@ -259,11 +267,17 @@ export function WorkoutScreen({
   const openStep = (index: number, focus = true) => {
     if (!activeWorkout) return;
     const nextIndex = Math.max(0, Math.min(index, routeSteps.length - 1));
+    if (nextIndex === routeSteps.length - 1 && nextIndex !== currentStepIndex) {
+      checkInOrigin.current = currentStepIndex;
+    }
     setRoutePosition({ workoutId: activeWorkout.id, day: activeWorkout.day, index: nextIndex });
     if (focus) window.requestAnimationFrame(() => document.getElementById(`workout-step-title-${nextIndex}`)?.focus());
   };
   const switchTrainingDay = (nextDay: TrainingDay) => {
-    if (nextDay !== day) setRoutePosition(null);
+    if (nextDay !== day) {
+      setRoutePosition(null);
+      checkInOrigin.current = null;
+    }
     onSwitchDay(nextDay);
   };
 
@@ -324,7 +338,7 @@ export function WorkoutScreen({
   />;
 
   return (
-    <div className="screen-content training-screen">
+    <div className="screen-content training-screen workout-session">
       <header className="workout-intro">
         <div className="workout-intro-title">
           <div className="workout-title-row">
@@ -338,23 +352,23 @@ export function WorkoutScreen({
 
       {lighter && progress.lighterWeekEndsAt !== null && <p className="status-note">Lighter week ends {formatDate(progress.lighterWeekEndsAt)}. Your usual plan returns then.</p>}
 
-      <nav className="workout-order-panel" aria-label="Workout order">
-        <h2 className="workout-order-title">Workout order</h2>
-        <ol className={routeSteps.length > 3 ? "workout-route workout-route-multiple" : "workout-route"}>
-          {routeSteps.map((step, index) => (
-            <li key={`${step.kind}-${"movement" in step ? step.movement : ""}`}>
-              <button
-                type="button"
-                aria-current={index === currentStepIndex ? "step" : undefined}
-                onClick={() => openStep(index)}
-              >
-                <span className="workout-route-number" aria-hidden="true">{index + 1}</span>
-                <span>{step.label}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <ol
+        className="workout-progress"
+        role="list"
+        aria-label="Workout progress"
+        style={{ gridTemplateColumns: `repeat(${routeSteps.length}, minmax(0, 1fr))` }}
+      >
+        {routeSteps.map((step, index) => (
+          <li
+            key={`${step.kind}-${"movement" in step ? step.movement : ""}`}
+            aria-label={step.fullName}
+            aria-current={index === currentStepIndex ? "step" : undefined}
+          >
+            <span className="workout-progress-dot" aria-hidden="true" />
+            <span className="workout-progress-label" aria-hidden="true">{step.progressLabel}</span>
+          </li>
+        ))}
+      </ol>
 
       <section className="workout-route-step" hidden={currentStepIndex !== 0} aria-labelledby="workout-step-title-0">
         <h2 className="workout-step-title" id="workout-step-title-0" tabIndex={-1}>Warm up</h2>
@@ -362,9 +376,6 @@ export function WorkoutScreen({
           ? "Move gently for 5–10 min. Check your stable step and bar setup before the working sets."
           : "Move gently for 5–10 min. Try a few easy reps of today’s movement if they feel comfortable."}</p>
         <button className="text-button warmup-guide-step-link" type="button" onClick={onWarmup}>Warm-up guide</button>
-        <div className="workout-step-actions">
-          <button className="button button-primary" type="button" onClick={() => openStep(1)}>Go to working sets</button>
-        </div>
       </section>
 
       {prescription.exercises.map((exercise, index) => {
@@ -409,19 +420,9 @@ export function WorkoutScreen({
                 </button>
               </div>
             )}
-            <div className="workout-step-actions">
-              <button className="button" type="button" onClick={() => openStep(routeIndex - 1)}>Back</button>
-              <button className="button button-primary" type="button" onClick={() => openStep(routeIndex + 1)}>
-                {routeIndex + 1 === routeSteps.length - 1 ? "Go to check in" : "Next movement"}
-              </button>
-            </div>
           </section>
         );
       })}
-
-      <div className="workout-rest-timer" hidden={routeSteps[currentStepIndex]?.kind === "warmup"}>
-        <RestTimer key={`${activeWorkout.id}-${day}`} startMinutes={rest.minimum} compact />
-      </div>
 
       <section className="workout-route-step" hidden={currentStepIndex !== routeSteps.length - 1} aria-labelledby={`workout-step-title-${routeSteps.length - 1}`}>
         <h2 className="workout-step-title" id={`workout-step-title-${routeSteps.length - 1}`} tabIndex={-1}>Check in</h2>
@@ -431,9 +432,6 @@ export function WorkoutScreen({
           onCheckIn={(outcome) => onCheckIn(outcome, activeWorkout)}
           onStartChanged={() => setChangingSession(true)}
         />
-        <div className="workout-step-actions">
-          <button className="button" type="button" onClick={() => openStep(routeSteps.length - 2)}>Back to working sets</button>
-        </div>
       </section>
 
       <div className="workout-help-link"><button className="text-button" type="button" onClick={onOpenTips}>Form and rest tips</button></div>
@@ -443,6 +441,40 @@ export function WorkoutScreen({
           ? "Start with one workout. Add a second nonconsecutive day when you feel recovered."
           : "Leave at least one nontraining day between strength workouts. Rest longer when you need it."}</p>
       </details>
+
+      <div className="workout-footer" role="group" aria-label="Workout step actions">
+        <div className="workout-footer-actions">
+          {currentStepIndex > 0 && (
+            <button
+              className="button"
+              type="button"
+              onClick={() => {
+                if (currentStepIndex === routeSteps.length - 1) {
+                  const origin = checkInOrigin.current ?? routeSteps.length - 2;
+                  checkInOrigin.current = null;
+                  openStep(origin);
+                } else {
+                  openStep(currentStepIndex - 1);
+                }
+              }}
+            >Back</button>
+          )}
+          {currentStepIndex < routeSteps.length - 1 && (
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={() => openStep(currentStepIndex + 1)}
+            >{currentStepIndex + 1 === routeSteps.length - 1
+              ? "Go to check-in"
+              : `Go to ${routeSteps[currentStepIndex + 1]!.fullName.toLowerCase()}`}</button>
+          )}
+        </div>
+        {currentStepIndex < routeSteps.length - 2 && (
+          <button className="text-button workout-early-check-in" type="button" onClick={() => openStep(routeSteps.length - 1)}>
+            Go to check-in
+          </button>
+        )}
+      </div>
     </div>
   );
 }

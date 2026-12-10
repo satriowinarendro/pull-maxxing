@@ -239,7 +239,7 @@ export function App() {
         <p className="storage-notice" role="status">{controller.message}</p>
       )}
 
-      <main className="app-main" id="app-main" tabIndex={-1}>
+      <main className={`app-main${tab === "training" && !helpActive && progress?.activeWorkout ? " workout-main" : ""}`} id="app-main" tabIndex={-1}>
         {controller.health === "loading" ? (
           <p className="loading-note" role="status">Loading saved progress…</p>
         ) : controller.health === "invalid" ? (
@@ -259,7 +259,7 @@ export function App() {
           )
         ) : (
           <>
-            <div hidden={helpActive || tab !== "training"}>
+            <div className="workout-main-session" hidden={helpActive || tab !== "training"}>
               <WorkoutScreen
                 progress={progress}
                 now={now}
