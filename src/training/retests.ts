@@ -1,5 +1,5 @@
 import type { HistoryEntry, Progress, Prescription, RetestEntry, TrainingDay } from "./model";
-import { initialDay, initialPrescriptions, MILESTONE_SEQUENCE, SHORT_SET_SEQUENCE, formatTargets, lighterPrescription, nextEasierOffer } from "./program";
+import { beginnerStarterMovement, initialDay, initialPrescriptions, MILESTONE_SEQUENCE, SHORT_SET_SEQUENCE, formatTargets, lighterPrescription, nextEasierOffer } from "./program";
 import { isComparableToCurrentPlan, isComparableWorkout } from "./results";
 import { createProgress } from "./initialProgress";
 
@@ -396,7 +396,11 @@ function carriedDayPlan(max: number, day: TrainingDay, source: Prescription | nu
   return { ...fresh, exercises };
 }
 
-function clampReturnPrescription(max: number, day: TrainingDay, prescription: Prescription): Prescription | null {
+function clampReturnPrescription(
+  max: number,
+  day: TrainingDay,
+  prescription: Prescription,
+): Prescription | null {
   const fresh = initialPrescriptions(max)[day];
   if (!fresh) return null;
   const maxSets = day === "B" && max >= 30 ? 5 : day === "B" ? 6 : max <= 4 ? 3 : day === "solo" ? 8 : 3;
@@ -568,6 +572,9 @@ export function applyRetestTransition(
   const higher = max > previousMax;
   const structuralChange = !samePlan;
   const prescriptions = { ...fresh.prescriptions };
+  const selectedBeginnerPlan = samePlan && max <= 2 && beginnerStarterMovement(progress.prescriptions.solo)
+    ? progress.prescriptions.solo
+    : null;
   let activeDay = structuralChange ? initialDay(max) : progress.activeDay;
   const adjacentMaintenanceBoundary = previousMax >= 30 && max === 29;
 
@@ -577,7 +584,9 @@ export function applyRetestTransition(
       const completed = latestComparableDose(progress, day)?.prescription ?? null;
       const recovering = progress.recovery[day].length > 0;
       const source = recovering ? current : higher ? completed : current;
-      prescriptions[day] = carriedDayPlan(max, day, source, higher && !recovering);
+      prescriptions[day] = day === "solo" && selectedBeginnerPlan
+        ? selectedBeginnerPlan
+        : carriedDayPlan(max, day, source, higher && !recovering);
     }
     activeDay = progress.activeDay;
   } else if (adjacentMaintenanceBoundary) {
@@ -604,7 +613,9 @@ export function applyRetestTransition(
   }
 
   const checkins = { ...fresh.comfortableStreaks };
-  let recovery = structuralChange ? fresh.recovery : recoveryForRetest(progress, max, prescriptions);
+  let recovery = structuralChange ? fresh.recovery
+    : selectedBeginnerPlan ? progress.recovery
+      : recoveryForRetest(progress, max, prescriptions);
   if (structuralChange && adjacentMaintenanceBoundary) {
     for (const day of ["A", "B"] as const) {
       const carried = prescriptions[day];
@@ -648,6 +659,16 @@ export function applyRetestTransition(
   const lighterWeekEndsAt = progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt
     ? progress.lighterWeekEndsAt : null;
   const activePrescription = prescriptions[activeDay];
+  const beginnerMovement = selectedBeginnerPlan
+    ? beginnerStarterMovement(selectedBeginnerPlan) ?? progress.beginnerMovement
+    : samePlan ? progress.beginnerMovement : fresh.beginnerMovement;
+  const beginnerPlans: Progress["beginnerPlans"] = samePlan ? { ...progress.beginnerPlans } : { ...fresh.beginnerPlans };
+  if (beginnerMovement && selectedBeginnerPlan) {
+    beginnerPlans[beginnerMovement] = selectedBeginnerPlan;
+  }
+  const beginnerRowSetup = samePlan
+    ? beginnerMovement === "rows" ? progress.beginnerRowSetup ?? progress.rowSetup : progress.beginnerRowSetup
+    : fresh.beginnerRowSetup;
   const targetReps = MILESTONE_SEQUENCE.find((milestone) => milestone > max);
   const target = targetReps === undefined ? { kind: "maintenance" as const } : { kind: "milestone" as const, reps: targetReps };
   const wasLighterWeek = lighterWeekEndsAt !== null;
@@ -693,9 +714,9 @@ export function applyRetestTransition(
       rowHeightLevel: progress.rowHeightLevel,
       acceptedHarderSetup: null,
     } : null,
-    beginnerMovement: samePlan ? progress.beginnerMovement : fresh.beginnerMovement,
-    beginnerPlans: samePlan ? progress.beginnerPlans : fresh.beginnerPlans,
-    beginnerRowSetup: samePlan ? progress.beginnerRowSetup : fresh.beginnerRowSetup,
+    beginnerMovement,
+    beginnerPlans,
+    beginnerRowSetup,
     beginnerStarterOffer: samePlan ? progress.beginnerStarterOffer : fresh.beginnerStarterOffer,
     confirmedHistoryId: null,
     history: [retest, ...progress.history],

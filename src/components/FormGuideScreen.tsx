@@ -99,18 +99,15 @@ export function FormGuideScreen({ progress, movement, onMovementChange, onAssist
         <details className="learn-resource">
           <summary>Why this plan?</summary>
           <div>
-            <p>Short clean sets recur in these coaching guides. This app chooses the exact starting dose and when to offer a change.</p>
-            <p>Set ladders, the two-day split, the 28-day reminder, and the 8 × 3 ceiling are app defaults. The transcripts provide coaching examples, not promises about how quickly a max will change.</p>
-            <a href="https://github.com/satriowinarendro/pull-maxxing/blob/main/docs/TRAINING_EVIDENCE.md#recommendations-ranked-by-transcript-agreement" target="_blank" rel="noreferrer">Read the training evidence and limits</a>
+            <p>Easier variations build pulling strength on your way to a first clean pull-up. Once you can do pull-ups, short sets make clean reps repeatable.</p>
+            <p>From 10 reps, alternating workouts give you a longer first set on Day A and shorter repeatable sets on Day B. A retest counts clean reps in one set.</p>
           </div>
         </details>
         <details className="learn-resource">
           <summary>Other methods</summary>
           <div>
-            <p>Weighted pull-ups are one way to build pulling strength. If your goal is more reps in a row, keep practicing clean bodyweight sets. The evidence is limited on whether adding weight helps break a rep plateau faster.</p>
-            <p><strong>Learn weighted pull-ups with a qualified coach.</strong></p>
-            <p><strong>EMOM</strong> means short sets started each minute. It is one coaching method for organizing workout volume. A session total is different from a one-set clean max.</p>
-            <a href="https://github.com/satriowinarendro/pull-maxxing/blob/main/docs/TRAINING_EVIDENCE.md#what-the-sources-support-for-weighted-pull-ups" target="_blank" rel="noreferrer">Review the weighted-training evidence</a>
+            <p>Weighted pull-ups add load for strength work. Learn them with a qualified coach.</p>
+            <p><strong>EMOM</strong> means starting a short set at the beginning of each minute. Your total reps across the workout are different from your clean max in one set.</p>
           </div>
         </details>
       </section>

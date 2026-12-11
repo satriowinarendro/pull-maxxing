@@ -11,6 +11,7 @@ interface ExerciseCardProps {
   rowSetup: string;
   highlightedDose: boolean;
   beginnerRows: boolean;
+  strictBeginnerSingles: boolean;
   onOpenGuide: (movement: Movement) => void;
 }
 
@@ -23,6 +24,7 @@ export function ExerciseCard({
   rowSetup,
   highlightedDose,
   beginnerRows,
+  strictBeginnerSingles,
   onOpenGuide,
 }: ExerciseCardProps) {
   const content = exerciseContent(movement, assistance);
@@ -40,7 +42,7 @@ export function ExerciseCard({
         <p className="set-target">{formatTargets(targets)}</p>
         <p className="dose-description">{doseDescription}</p>
       </div>
-      {movement === "assisted" && <p className="range-guidance">Keep about two clean reps in reserve.</p>}
+      {movement === "assisted" && <p className="range-guidance">Use enough support to keep the full range smooth and repeatable. Keep about two clean reps in reserve.</p>}
       {movement === "rows" && <p className="range-guidance">{beginnerRows
         ? "Use a more upright angle that leaves room for a couple more clean reps."
         : "Use the same secure setup; raise the bar for an easier angle."}</p>}
@@ -58,7 +60,9 @@ export function ExerciseCard({
 
       <div className="workout-cue">
         {movement === "negative"
-          ? <p>Keep one foot supported throughout the descent. End the set if you lose control.</p>
+          ? <p>Keep one foot supported throughout the descent. End the set if you lose control. Use slightly less support after consistently smooth descents, and more if control fades.</p>
+          : strictBeginnerSingles
+            ? <p>Keep each single smooth. If a strict rep stops being smooth, continue to assisted work.</p>
           : <p>Keep reps clean. Stop if pace or range changes.</p>}
         <button className="text-button" type="button" aria-label={`View ${name.toLowerCase()} form`} onClick={() => onOpenGuide(movement)}>View form</button>
       </div>

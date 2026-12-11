@@ -250,7 +250,7 @@ const negative: ExerciseContent = {
     {
       id: "supported-lowering",
       reminder: "Lower smoothly with foot support.",
-      instruction: "Keep enough weight on the support to lower smoothly to straight arms. Brace lightly and keep your legs quiet.",
+      instruction: "Keep enough weight on the support to lower smoothly to straight arms. When every descent stays smooth, try slightly less foot pressure next time. Add more support if control fades. Brace lightly and keep your legs quiet.",
       why: "Foot support helps you stay in control through the full lowering phase.",
       illustration: figure(negativeLower, "The athlete lowers under control while a foot stays on the support."),
     },

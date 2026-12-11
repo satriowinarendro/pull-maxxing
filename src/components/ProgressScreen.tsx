@@ -171,7 +171,9 @@ function RetestFlow({ open, progress, revision, now, onRetest, onBack }: {
         {(["A", "B"] as const).map((day) => {
           const plan = preview.prescriptions[day];
           const effective = preview.wasLighterWeek && plan ? lighterPrescription(plan) : plan;
-          return effective ? <p key={day}><strong>Day {day}:</strong> {retestPlanLabel(effective)}</p> : null;
+          const purpose = day === "A" ? "Longer first set" : "Repeatable short sets";
+          const label = preview.newMax >= 30 ? `Maintenance Day ${day} · ${purpose}` : `Day ${day} · ${purpose}`;
+          return effective ? <p key={day}><strong>{label}:</strong> {retestPlanLabel(effective)}</p> : null;
         })}
       </section> : <section className="saved-dose-panel retest-preview-dose">
         <p className="eyebrow">Next workout</p>
@@ -179,7 +181,6 @@ function RetestFlow({ open, progress, revision, now, onRetest, onBack }: {
         <p className="saved-dose-detail">{preview.summary}</p>
       </section>}
       {preview.wasLighterWeek && preview.lighterWeekEndsAt !== null && <p className="history-note">The lighter week continues through {dateLabel(preview.lighterWeekEndsAt)}. This is the easier prescription shown during that week.</p>}
-      {preview.newMax >= 30 && <div className="maintenance-preview"><p><strong>Maintenance Day A:</strong> {retestPlanLabel(preview.prescriptions.A)}</p><p><strong>Maintenance Day B:</strong> {retestPlanLabel(preview.prescriptions.B)}</p></div>}
       {preview.prompt?.kind === "repeatable-work" && <p className="history-note">You have reported the shown plan clean and repeatable. A higher test alone does not add work.</p>}
       {preview.prompt?.kind === "unchanged-workout" && <p className="history-note">Your test and workout are unchanged. You can keep this workout and review optional form or recovery help after saving.</p>}
       <p className="retest-result-note">Your next milestone is {nextMilestone(preview.newMax) ?? FINAL_MILESTONE} in a row. Workout totals measure something different.</p>
