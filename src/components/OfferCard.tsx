@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import type { Movement, Offer, Progress, TrainingDay } from "../training/model";
 import { formatTargets, DAY_NAMES, lighterPrescription } from "../training/program";
 import { assistanceLabel } from "../exerciseContent";
@@ -7,6 +7,8 @@ import { movementLabel } from "../training/labels";
 interface OfferCardProps {
   offer: Offer;
   progress: Progress;
+  headingRef?: Ref<HTMLHeadingElement>;
+  presentation?: "workout-recap";
   onAccept: (offerId: string, movement?: import("../training/model").Movement, setup?: string, choiceKind?: "sets" | "assistance", choiceId?: string) => void;
   onDecline: (offerId: string) => void;
 }
@@ -18,14 +20,15 @@ function prescriptionLines(day: TrainingDay, offer: Extract<Offer, { kind: "sets
   });
 }
 
-export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardProps) {
+export function OfferCard({ offer, progress, onAccept, onDecline, headingRef, presentation }: OfferCardProps) {
   const [setup, setSetup] = useState("");
+  const declineLabel = presentation === "workout-recap" ? "Keep current plan" : "Repeat current workout";
   if (offer.kind === "movement-choice") {
     const nameFor = (movement: Movement) => movementLabel[movement];
     return (
       <section className="panel offer-card" aria-labelledby={`offer-${offer.id}`}>
         <p className="eyebrow">Suggestion · {offer.day === "solo" ? "Solo" : DAY_NAMES[offer.day]}</p>
-        <h3 id={`offer-${offer.id}`}>Choose a movement to progress</h3>
+        <h3 id={`offer-${offer.id}`} ref={headingRef} tabIndex={-1}>Choose a movement to progress</h3>
         {offer.choices.map((choice) => {
           const detail = choice.kind === "sets"
             ? formatTargets(choice.prescription.exercises.find((exercise) => exercise.movement === choice.movement)?.targets ?? [])
@@ -43,7 +46,7 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
             </div>
           );
         })}
-        <button className="button" type="button" onClick={() => onDecline(offer.id)}>Repeat current workout</button>
+        <button className="button" type="button" onClick={() => onDecline(offer.id)}>{declineLabel}</button>
       </section>
     );
   }
@@ -62,12 +65,12 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
     return (
       <section className="panel offer-card" aria-labelledby={`offer-${offer.id}`}>
         <p className="eyebrow">After two difficult sessions</p>
-        <h3 id={`offer-${offer.id}`}>Try a lighter week?</h3>
+        <h3 id={`offer-${offer.id}`} ref={headingRef} tabIndex={-1}>Try a lighter week?</h3>
         <p>For seven days, remove the last set from each exercise that has more than one. Keep at least one set, then return to your usual work.</p>
         {previews.length > 0 && <div className="lighter-preview" aria-label="Lighter week set changes">{previews.map((preview) => <p key={preview}>{preview}</p>)}</div>}
         <div className="button-row">
           <button className="button button-primary" type="button" onClick={() => onAccept(offer.id)}>Start lighter week</button>
-          <button className="button" type="button" onClick={() => onDecline(offer.id)}>Repeat current workout</button>
+          <button className="button" type="button" onClick={() => onDecline(offer.id)}>{declineLabel}</button>
         </div>
       </section>
     );
@@ -82,12 +85,21 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
     : offer.kind === "assistance" ? "Adjust your assistance?"
     : offer.reason === "difficult" ? "Make this session easier?"
     : addsSet ? "Try one more set?" : "Try one more rep?";
+  const recapSetChanges = presentation === "workout-recap" && offer.kind === "sets"
+    ? offer.prescription.exercises.filter((exercise) => {
+        const previous = offer.source.exercises.find((candidate) => candidate.movement === exercise.movement);
+        return !previous || previous.targets.length !== exercise.targets.length
+          || previous.targets.some((target, index) => target !== exercise.targets[index]);
+      })
+    : null;
   return (
     <section className="panel offer-card" aria-labelledby={`offer-${offer.id}`}>
       <p className="eyebrow">{dayLabel ? `Suggestion · ${dayLabel}` : "Suggestion"}</p>
-      <h3 id={`offer-${offer.id}`}>{title}</h3>
+      <h3 id={`offer-${offer.id}`} ref={headingRef} tabIndex={-1}>{title}</h3>
       {offer.kind === "sets" ? (
-        <div className="offer-targets">{prescriptionLines(offer.day, offer)}</div>
+        <div className="offer-targets">{recapSetChanges ? recapSetChanges.map((exercise) => (
+          <p key={`${offer.day}-${exercise.movement}`}><strong>{movementLabel[exercise.movement]}:</strong> {formatTargets(exercise.targets)}{exercise.targets.length > 1 && new Set(exercise.targets).size > 1 ? " reps" : ""}</p>
+        )) : prescriptionLines(offer.day, offer)}</div>
       ) : (
         <div className="offer-targets">
           <p>{offer.direction === "less" ? "Use a little less help" : "Use a little more help"} with {assistanceLabel(offer.method).toLowerCase()}.</p>
@@ -97,10 +109,10 @@ export function OfferCard({ offer, progress, onAccept, onDecline }: OfferCardPro
           </label>}
         </div>
       )}
-      <p className="offer-max">Your tested max stays at {progress.testedMax}.</p>
+      {!recapSetChanges && <p className="offer-max">Your tested max stays at {progress.testedMax}.</p>}
       <div className="button-row">
         <button className="button button-primary" type="button" disabled={offer.kind === "assistance" && !offer.targetSetup && !setup.trim()} onClick={() => onAccept(offer.id, undefined, setup || (offer.kind === "assistance" ? offer.targetSetup : offer.kind === "sets" ? offer.targetRowSetup : undefined))}>Try it</button>
-        <button className="button" type="button" onClick={() => onDecline(offer.id)}>Repeat current workout</button>
+        <button className="button" type="button" onClick={() => onDecline(offer.id)}>{declineLabel}</button>
       </div>
     </section>
   );

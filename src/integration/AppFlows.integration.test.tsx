@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { App } from "../App";
 import { decodeSnapshotJSON, makeSnapshot, STORAGE_KEY } from "../storage";
+import { retestDueAt } from "../training/model";
 import { applyTrainingAction, createProgress, DAY_MS } from "../training/progress";
 
 const MAX_LABEL = "How many clean pull-ups can you do in one set?";
@@ -94,13 +95,20 @@ async function goToWorkingSets(user: ReturnType<typeof userEvent.setup>) {
 
 async function saveCheckIn(user: ReturnType<typeof userEvent.setup>, feedback: "Comfortable" | "About right" | "Difficult") {
   await user.click(screen.getByRole("button", { name: new RegExp(`^${feedback}`) }));
-  await screen.findByText("Check-in saved");
+  await screen.findByRole("heading", { name: "Workout saved" });
 }
 
 async function repeatSavedWorkout(user: ReturnType<typeof userEvent.setup>) {
-  const repeat = screen.queryByRole("button", { name: "Repeat workout" })
-    ?? screen.getByRole("button", { name: "Repeat current workout" });
-  await user.click(repeat);
+  let start = screen.queryByRole("button", { name: /^Start next workout$/ })
+    ?? screen.queryByRole("button", { name: /^Start Day [AB] workout$/ })
+    ?? null;
+  if (!start) {
+    await user.click(screen.getByRole("button", { name: "Keep current plan" }));
+    start = screen.queryByRole("button", { name: /^Start next workout$/ })
+      ?? screen.queryByRole("button", { name: /^Start Day [AB] workout$/ });
+  }
+  if (!start) throw new Error("Expected a start workout action after the saved choice");
+  await user.click(start);
   await screen.findByRole("heading", { name: "Warm up" });
 }
 
@@ -124,8 +132,10 @@ async function earnMaxFourStrictIncrease(user: ReturnType<typeof userEvent.setup
 }
 
 async function openDayBAfterCheckIn(user: ReturnType<typeof userEvent.setup>) {
-  const scheduledWorkout = screen.queryByRole("button", { name: /^Open Day [AB] workout$/ })
-    ?? screen.queryByRole("button", { name: "Repeat workout" });
+  const keepCurrent = screen.queryByRole("button", { name: "Keep current plan" });
+  if (keepCurrent) await user.click(keepCurrent);
+  const scheduledWorkout = screen.queryByRole("button", { name: /^Start Day [AB] workout$/ })
+    ?? screen.queryByRole("button", { name: "Start next workout" });
   if (scheduledWorkout) await user.click(scheduledWorkout);
   await screen.findByRole("heading", { name: "Warm up" });
   const dayB = screen.getByRole("button", { name: /^Day B/ });
@@ -176,6 +186,45 @@ function strictCapProgress() {
     throw new Error("Expected the two check-ins to reach the strict-work cap");
   }
   return progress;
+}
+
+function progressionCapOfferProgress() {
+  const now = Date.now();
+  let progress = createProgress(4, now, "cap-offer-workout-1");
+  for (let index = 1; index <= 2; index += 1) {
+    if (!progress.activeWorkout) {
+      progress = applyTrainingAction(progress, { type: "OPEN_WORKOUT", id: `cap-offer-workout-${index}`, now: now + index * 2 });
+    }
+    const workout = progress.activeWorkout;
+    if (!workout) throw new Error("Expected the capped workout to be active");
+    progress = applyTrainingAction(progress, {
+      type: "CHECK_IN",
+      workoutId: workout.id,
+      day: workout.day,
+      outcome: { kind: "comfortable", completion: "as-planned" },
+      now: now + index * 2 + 1,
+      historyId: `cap-offer-history-${index}`,
+      offerId: `cap-offer-offer-${index}`,
+      expected: workout,
+    });
+  }
+  return progress;
+}
+
+function savedCheckInProgress(testedAt: number) {
+  const progress = createProgress(8, testedAt, "saved-retest-workout");
+  const workout = progress.activeWorkout;
+  if (!workout) throw new Error("Expected an active workout to save");
+  return applyTrainingAction(progress, {
+    type: "CHECK_IN",
+    workoutId: workout.id,
+    day: workout.day,
+    outcome: { kind: "comfortable", completion: "as-planned" },
+    now: testedAt + 1,
+    historyId: "saved-retest-check-in",
+    offerId: "saved-retest-offer",
+    expected: workout,
+  });
 }
 
 beforeEach(() => {
@@ -425,22 +474,26 @@ describe("application training flows", () => {
     await screen.findByRole("heading", { name: "Warm up" });
     await goToCheckIn(user);
     await saveCheckIn(user, "Comfortable");
-    await user.click(screen.getByRole("button", { name: "Open Day B workout" }));
+    await user.click(screen.getByRole("button", { name: "Start Day B workout" }));
     await screen.findByRole("heading", { name: "Warm up" });
     await user.click(screen.getByRole("button", { name: /^Day A/ }));
     await goToCheckIn(user);
     await saveCheckIn(user, "Comfortable");
     await user.click(await screen.findByRole("button", { name: "Try it" }));
 
-    expect(screen.getByText("Completed Day A dose")).toBeInTheDocument();
-    expect(screen.getByText("Next Day A: Strict pull-ups · 15 / 10 / 10.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Completed workout · Day A" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Next workout · Day B" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Next workout · Day B" })).toHaveFocus());
+    expect(screen.getByText("Next Day A")).toBeInTheDocument();
+    const nextDayANote = screen.getByRole("complementary", { name: "Accepted Day A change" });
+    expect(within(nextDayANote).getByText("Strict pull-ups").parentElement).toHaveTextContent("15 / 10 / 10");
     expect(savedSnapshot().progress.prescriptions.A?.exercises[0]?.targets).toEqual([15, 10, 10]);
     expect(savedSnapshot().progress.prescriptions.B?.exercises[0]?.targets).toEqual([6, 6, 6, 6, 6]);
 
     cleanup();
     render(<App />);
-    await screen.findByRole("heading", { name: "Ready for next time." });
-    await user.click(screen.getByRole("button", { name: "Open Day B workout" }));
+    await screen.findByRole("heading", { name: "Workout saved" });
+    await user.click(screen.getByRole("button", { name: "Start Day B workout" }));
     await goToWorkingSets(user);
     expect(screen.getByText("5 sets of 6", { exact: true })).toBeInTheDocument();
     await goToCheckIn(user);
@@ -454,7 +507,7 @@ describe("application training flows", () => {
       .toEqual([[14, 10, 10], [14, 10, 10]]);
     expect(saved.history[0]).toMatchObject({ day: "B", prescription: { exercises: [{ movement: "strict", targets: [6, 6, 6, 6, 6] }] } });
 
-    await user.click(screen.getByRole("button", { name: "Open Day A workout" }));
+    await user.click(screen.getByRole("button", { name: "Start Day A workout" }));
     await goToWorkingSets(user);
     expect(screen.getByText("15 / 10 / 10", { exact: true })).toBeInTheDocument();
   });
@@ -556,7 +609,9 @@ describe("application training flows", () => {
     expect(screen.queryByLabelText(/actual reps|elapsed seconds|weighted reps/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /About right/ }));
-    expect(await screen.findByText("Check-in saved")).toBeInTheDocument();
+    const savedHeading = await screen.findByRole("heading", { name: "Workout saved" });
+    expect(savedHeading).toBeInTheDocument();
+    await waitFor(() => expect(savedHeading).toHaveFocus());
     const first = savedSnapshot();
     expect(first.progress.history[0]).toMatchObject({
       kind: "workout",
@@ -574,7 +629,7 @@ describe("application training flows", () => {
     expect(undone.progress.activeWorkout).toMatchObject({ day: "solo", displayedPrescription: { exercises: [{ targets: [2, 2, 2, 2, 2, 2] }] } });
 
     await user.click(screen.getByRole("button", { name: /Comfortable/ }));
-    await screen.findByText("Check-in saved");
+    await screen.findByRole("heading", { name: "Workout saved" });
     expect(savedSnapshot().progress.history[0]).toMatchObject({ outcome: { kind: "comfortable", completion: "as-planned" } });
   });
 
@@ -586,7 +641,7 @@ describe("application training flows", () => {
     await saveCheckIn(user, "About right");
     expect(screen.queryByRole("button", { name: "Form and rest tips" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Repeat workout" }));
+    await user.click(screen.getByRole("button", { name: "Start next workout" }));
     await goToCheckIn(user);
     await saveCheckIn(user, "About right");
     const secondTips = screen.getByRole("button", { name: "Form and rest tips" });
@@ -596,10 +651,10 @@ describe("application training flows", () => {
     expect(await screen.findByRole("heading", { name: "Grip" })).toBeInTheDocument();
     expect(screen.getByText(/If the bar feels slippery or painful to hold/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to workout" }));
-    expect(await screen.findByRole("heading", { name: "Ready for next time." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
     await waitFor(() => expect(secondTips).toHaveFocus());
 
-    await user.click(screen.getByRole("button", { name: "Repeat workout" }));
+    await user.click(screen.getByRole("button", { name: "Start next workout" }));
     await goToCheckIn(user);
     await saveCheckIn(user, "About right");
     const thirdTips = screen.getByRole("button", { name: "Form and rest tips" });
@@ -608,24 +663,66 @@ describe("application training flows", () => {
     await user.click(screen.getByRole("button", { name: /Finishing the rep/ }));
     expect(await screen.findByRole("heading", { name: "Finishing the rep" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to workout" }));
-    expect(await screen.findByRole("heading", { name: "Ready for next time." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
     await waitFor(() => expect(thirdTips).toHaveFocus());
   });
 
   it("returns from a cap-invited retest to the saved workout and its Plan a retest control", async () => {
-    seedProgress(strictCapProgress());
+    const progress = strictCapProgress();
+    expect(progress.offers[0]?.kind).toBe("sets");
+    expect(progress.offers[0]?.kind === "sets" ? progress.offers[0].movement : null).toBe("assisted");
+    seedProgress(progress);
     const user = userEvent.setup();
     render(<App />);
 
-    expect(await screen.findByRole("heading", { name: "You’ve reached the top of strict work for now." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
+    const completed = screen.getByRole("region", { name: "Completed workout" });
+    expect(completed).toHaveTextContent("Stable foot support");
+    expect(completed).not.toHaveTextContent("Stable foot support · Same stable foot support");
+    const offerCard = screen.getByRole("region", { name: "Try one more rep?" });
+    expect(offerCard).toHaveTextContent("Assisted pull-ups");
+    expect(offerCard).not.toHaveTextContent("Strict pull-ups");
+    expect(offerCard).not.toHaveTextContent("Your tested max stays at 3.");
     const retestButton = screen.getByRole("button", { name: "Plan a retest" });
     await user.click(retestButton);
     expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "← Progress" }));
 
-    expect(await screen.findByRole("heading", { name: "You’ve reached the top of strict work for now." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
     await waitFor(() => expect(retestButton).toHaveFocus());
     expect(savedSnapshot().progress.history[0]).toMatchObject({ capNotice: true, testedMax: 3 });
+  });
+
+  it("keeps a cap offer, its separate Start action, and a due reminder together", async () => {
+    const now = Date.now();
+    const progress = progressionCapOfferProgress();
+    const latestEntry = progress.history[0];
+    if (latestEntry?.kind !== "workout") throw new Error("Expected a saved cap workout");
+    progress.history = [{ ...latestEntry, capNotice: true }, ...progress.history.slice(1)];
+    expect(progress.history[0]).toMatchObject({ kind: "workout", capNotice: true, testedMax: 4 });
+    expect(progress.offers).not.toHaveLength(0);
+    progress.testedAt = now - 35 * DAY_MS;
+    progress.retestDeferredUntil = now + 7 * DAY_MS;
+    seedProgress(progress);
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
+    expect(screen.getByText("Strict work stays at this dose. Assisted work can still progress.")).toBeInTheDocument();
+    const suggestionName = progress.offers[0]?.kind === "movement-choice" ? "Choose a movement to progress" : "Try one more rep?";
+    const offerCard = screen.getByRole("region", { name: suggestionName });
+    expect(offerCard).toBeInTheDocument();
+    const startCurrentDose = screen.getByRole("button", { name: "Start next workout" });
+    expect(startCurrentDose).toHaveClass("button-cap-start");
+    expect(startCurrentDose).not.toHaveClass("button-primary");
+    const dueReminder = screen.getByRole("region", { name: "Retest due" });
+    expect(dueReminder).toHaveClass("retest-card-due");
+    expect(within(dueReminder).getByText("You can retest anytime. The four-week schedule is a suggestion.")).toBeInTheDocument();
+
+    await user.click(startCurrentDose);
+    expect(await screen.findByRole("heading", { name: "Warm up" })).toBeInTheDocument();
+    expect(savedSnapshot().progress.offers).not.toHaveLength(0);
   });
 
   it("saves a changed workout without numeric results and shows the category in history", async () => {
@@ -641,7 +738,7 @@ describe("application training flows", () => {
     expect(screen.queryByRole("heading", { name: "Today’s workout" })).not.toBeInTheDocument();
     await user.click(screen.getByLabelText("Did less"));
     await user.click(screen.getByRole("button", { name: "Save changed session" }));
-    await screen.findByText("Check-in saved");
+    await screen.findByRole("heading", { name: "Workout saved" });
     expect(screen.queryByLabelText(/actual reps|elapsed seconds|weighted reps/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Progress" }));
@@ -661,7 +758,7 @@ describe("application training flows", () => {
     expect(await screen.findByRole("heading", { name: "A different kind of session." })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Changed support"));
     await user.click(screen.getByRole("button", { name: "Save changed session" }));
-    await screen.findByText("Check-in saved");
+    await screen.findByRole("heading", { name: "Workout saved" });
 
     const before = savedSnapshot().progress;
     await user.click(screen.getByRole("button", { name: "Use this setup next time" }));
@@ -674,7 +771,7 @@ describe("application training flows", () => {
     expect(savedSnapshot().progress.prescriptions).toEqual(before.prescriptions);
 
     await user.click(screen.getByRole("button", { name: "Use this setup next time" }));
-    expect(await screen.findByRole("heading", { name: "A different kind of session." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
     const after = savedSnapshot().progress;
     expect(after.assistance).toBe("band");
     expect(after.assistanceSetups.band).toBe("Same band and anchor point");
@@ -769,8 +866,8 @@ describe("application training flows", () => {
 
     cleanup();
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Ready for next time." })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Repeat workout" }));
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Start next workout" }));
     expect(await screen.findByRole("heading", { name: "Warm up" })).toBeInTheDocument();
     await goToWorkingSets(user);
     expect(screen.getAllByText("2 sets of 2", { exact: true })).not.toHaveLength(0);
@@ -840,7 +937,7 @@ describe("application training flows", () => {
     await openDayBAfterCheckIn(user);
     await saveCheckIn(user, "Comfortable");
     expect(await screen.findByRole("heading", { name: "Try one more set?" })).toBeInTheDocument();
-    expect(screen.getByText("3 / 3 / 3 / 3 / 3 / 1", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Try one more set?" })).toHaveTextContent("3 / 3 / 3 / 3 / 3 / 1 reps");
   });
 
   it("previews and records a changed retest before opening the new plan", async () => {
@@ -920,17 +1017,55 @@ describe("application training flows", () => {
     if (savedScrollY) Object.defineProperty(window, "scrollY", savedScrollY);
   });
 
-  it("defers a due retest reminder by a week", async () => {
-    const now = Date.now();
-    seedProgress(createProgress(0, now - 28 * DAY_MS, "due-reminder"));
+  it("shares one optional local-date retest reminder across both surfaces and ignores a legacy deferral", async () => {
+    const testedAt = new Date(2026, 1, 14, 17, 42).getTime();
+    const dueAt = retestDueAt(testedAt);
+    expect(dueAt).toBe(new Date(2026, 2, 14).getTime());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(dueAt - 60 * 60 * 1000);
+    const progress = savedCheckInProgress(testedAt);
+    progress.retestDeferredUntil = dueAt + 7 * DAY_MS;
+    seedProgress(progress);
     const user = userEvent.setup();
     render(<App />);
+
+    const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(dueAt);
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
+    const upcomingWorkoutReminder = screen.getByRole("region", { name: "Next retest" });
+    expect(within(upcomingWorkoutReminder).getByText(date)).toBeInTheDocument();
+    expect(within(upcomingWorkoutReminder).getByText("You can retest anytime. The four-week schedule is a suggestion.")).toBeInTheDocument();
+
     await user.click(screen.getByRole("link", { name: "Progress" }));
-    expect(await screen.findByRole("heading", { name: "Ready for a retest?" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Remind me in a week" }));
-    expect(screen.getByRole("heading", { name: "Next clean test" })).toBeInTheDocument();
+    const upcomingProgressReminder = screen.getByRole("region", { name: "Next retest" });
+    expect(within(upcomingProgressReminder).getByText(date)).toBeInTheDocument();
+    vi.setSystemTime(dueAt);
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(await screen.findByRole("heading", { name: "Retest due" })).toBeInTheDocument();
+    const dueProgressReminder = screen.getByRole("region", { name: "Retest due" });
+    expect(within(dueProgressReminder).getByText(date)).toBeInTheDocument();
+    expect(within(dueProgressReminder).getByText("You can retest anytime. The four-week schedule is a suggestion.")).toBeInTheDocument();
+    const progressRetest = screen.getByRole("button", { name: "Plan a retest" });
+    expect(progressRetest).toHaveClass("button-retest");
+    expect(progressRetest).toHaveClass("button");
     expect(screen.queryByRole("button", { name: "Remind me in a week" })).not.toBeInTheDocument();
-    expect(savedSnapshot().progress.retestDeferredUntil).toBeGreaterThan(now);
+
+    await user.click(progressRetest);
+    expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "← Progress" }));
+    await waitFor(() => expect(progressRetest).toHaveFocus());
+
+    vi.setSystemTime(dueAt + DAY_MS);
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(screen.getByRole("heading", { name: "Retest due" })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Workout" }));
+    expect(await screen.findByRole("heading", { name: "Retest due" })).toBeInTheDocument();
+    const overdueWorkoutReminder = screen.getByRole("region", { name: "Retest due" });
+    expect(within(overdueWorkoutReminder).getByText(date)).toBeInTheDocument();
+    const workoutRetest = screen.getByRole("button", { name: "Plan a retest" });
+    await user.click(workoutRetest);
+    expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "← Progress" }));
+    await waitFor(() => expect(workoutRetest).toHaveFocus());
   });
 
   it("warns before clearing and restores a v5 backup", async () => {
@@ -957,7 +1092,7 @@ describe("application training flows", () => {
     await user.upload(screen.getByLabelText("Progress backup file"), new File([backup!], "progress.json", { type: "application/json" }));
     expect(await screen.findByRole("heading", { name: "Review backup" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Restore progress" }));
-    expect(await screen.findByRole("heading", { name: "Ready for next time." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
     expect(savedSnapshot().progress.history).toHaveLength(1);
   });
 

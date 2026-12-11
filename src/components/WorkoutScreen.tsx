@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import type { ActiveWorkout, BeginnerStarter, GuideMovement, Movement, Offer, Progress, TrainingDay, WorkoutEntry, WorkoutOutcome } from "../training/model";
 import type { ApplySetupChangeAction } from "../training/progress";
@@ -13,6 +13,7 @@ import { WorkoutCheckIn } from "./WorkoutCheckIn";
 import { ChangedWorkoutScreen } from "./ChangedWorkoutScreen";
 import { ChangedSupportSetupScreen } from "./ChangedSupportSetupScreen";
 import { WarmupPracticeSuggestion } from "./WarmupPracticeSuggestion";
+import { WorkoutRetestReminder } from "./WorkoutRetestReminder";
 
 const progressMovementLabel: Record<Movement, string> = {
   strict: "Strict",
@@ -36,7 +37,7 @@ interface WorkoutScreenProps {
   onWarmup: (trigger: HTMLButtonElement) => void;
   onOpenTips: (trigger: HTMLElement) => void;
   onOpenProgress: () => void;
-  onPlanRetest: () => void;
+  onPlanRetest: (trigger: HTMLElement) => void;
   onApplySetupChange: (action: ApplySetupChangeAction) => Promise<boolean>;
   onAcceptOffer: (offerId: string, movement?: Movement, setup?: string, choiceKind?: "sets" | "assistance", choiceId?: string) => void;
   onDeclineOffer: (offerId: string) => void;
@@ -62,20 +63,21 @@ function nextWorkoutLabel(day: TrainingDay): string {
   return day === "solo" ? "Repeat workout" : `Open ${DAY_NAMES[day]} workout`;
 }
 
-function BeginnerStarterOffer({ onChoose, onKeep }: {
+function BeginnerStarterOffer({ onChoose, onKeep, headingRef }: {
   onChoose: (movement: BeginnerStarter, expectedWorkoutId: string | null) => void;
   onKeep: () => void;
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
     <section className="panel beginner-starter-offer" aria-labelledby="beginner-starter-title">
       <p className="eyebrow">Updated beginner workout</p>
-      <h2 id="beginner-starter-title">Choose your next main movement.</h2>
+      <h2 id="beginner-starter-title" ref={headingRef} tabIndex={-1}>Choose your next main movement.</h2>
       <p>Your saved workout and check-ins stay as they are. Choose the movement you want to use for future beginner sessions.</p>
       <div className="beginner-starter-choices">
         <button className="button button-primary" type="button" onClick={() => onChoose("negative", null)}>Foot-supported negatives · 2 sets of 2</button>
         <button className="button" type="button" onClick={() => onChoose("rows", null)}>Easy rows · 2 sets of 4</button>
       </div>
-      <button className="text-button beginner-starter-keep" type="button" onClick={onKeep}>Keep my current workout</button>
+      <button className="text-button beginner-starter-keep" type="button" onClick={onKeep}>Keep current plan</button>
     </section>
   );
 }
@@ -97,83 +99,217 @@ function DaySwitcher({ day, onSwitchDay }: { day: TrainingDay; onSwitchDay: (day
   );
 }
 
+function sameTargets(left: number[], right: number[]): boolean {
+  return left.length === right.length && left.every((target, index) => target === right[index]);
+}
+
+function samePrescription(left: WorkoutEntry["prescription"], right: WorkoutEntry["prescription"]): boolean {
+  return left.exercises.length === right.exercises.length && left.exercises.every((exercise, index) => {
+    const other = right.exercises[index];
+    return other?.movement === exercise.movement && sameTargets(exercise.targets, other.targets);
+  });
+}
+
+function changedExerciseCopy(before: number[] | undefined, after: number[]): string {
+  if (!before) return "Added to this workout.";
+  if (after.length === before.length + 1 && before.every((target, index) => target === after[index])) return "One more set.";
+  if (before.length === after.length + 1 && after.every((target, index) => target === before[index])) return "One fewer set.";
+  if (before.length === after.length && after[0] === (before[0] ?? 0) + 1 && before.slice(1).every((target, index) => target === after[index + 1])) {
+    return "One extra rep in the first set.";
+  }
+  if (before.length === after.length && after[0] === (before[0] ?? 0) - 1 && before.slice(1).every((target, index) => target === after[index + 1])) {
+    return "One fewer rep in the first set.";
+  }
+  return `Updated targets: ${formatTargets(after)}.`;
+}
+
+function recordedSetup(entry: WorkoutEntry, movement: Movement): string | null {
+  if (movement === "assisted" && entry.assistanceSetup) {
+    if (!entry.assistanceMethod) return entry.assistanceSetup;
+    const label = assistanceLabel(entry.assistanceMethod);
+    const normalizedSetup = entry.assistanceSetup.replace(/^same\s+/i, "").trim().toLowerCase();
+    return normalizedSetup === label.trim().toLowerCase() ? label : `${label} · ${entry.assistanceSetup}`;
+  }
+  if (movement === "rows" && entry.rowSetup) return entry.rowSetup;
+  if (movement === "negative") return "Foot-supported";
+  return null;
+}
+
+function CompletedWorkout({ entry, undoAvailable, onUndo }: {
+  entry: WorkoutEntry;
+  undoAvailable: boolean;
+  onUndo: (eventId: string) => void;
+}) {
+  return (
+    <section className="completed-workout" aria-labelledby="completed-workout-title">
+      <div className="completed-workout-heading">
+        <h2 id="completed-workout-title">Completed workout{entry.day === "solo" ? "" : ` · Day ${entry.day}`}</h2>
+        <p className="completed-workout-caption">Planned sets</p>
+      </div>
+      <ul className="completed-workout-rows">
+        {entry.prescription.exercises.map((exercise) => {
+          const setup = recordedSetup(entry, exercise.movement);
+          return (
+            <li className="completed-workout-row" key={exercise.movement}>
+              <div className="completed-exercise-name">
+                <span>{movementLabel[exercise.movement]}</span>
+                {setup && <span className="completed-exercise-setup">{setup}</span>}
+              </div>
+              <strong>{formatTargets(exercise.targets)}</strong>
+            </li>
+          );
+        })}
+      </ul>
+      {undoAvailable && <button className="button button-undo" type="button" onClick={() => onUndo(entry.id)}>Undo check-in</button>}
+    </section>
+  );
+}
+
+function NextWorkout({ entry, progress, now, onOpenWorkout, headingRef }: {
+  entry: WorkoutEntry;
+  progress: Progress;
+  now: number;
+  onOpenWorkout: (day?: TrainingDay) => void;
+  headingRef: Ref<HTMLHeadingElement>;
+}) {
+  const day = progress.activeDay;
+  const alternating = isAlternatingPlan(progress);
+  const prescription = currentPrescription(progress, now);
+  const previous = day === entry.day
+    ? entry.prescription
+    : progress.lastComparableDoses[day]?.prescription ?? null;
+  const sameAsPrevious = previous !== null && prescription !== null && samePrescription(previous, prescription);
+  const isSoloRepeat = day === "solo" && entry.day === "solo" && sameAsPrevious;
+  const changedByMovement = new Map(previous?.exercises.map((exercise) => [exercise.movement, exercise.targets]) ?? []);
+  const changed = previous !== null && prescription !== null && !samePrescription(previous, prescription);
+  const title = alternating ? `Next workout · ${DAY_NAMES[day]}` : "Next workout";
+  const startLabel = alternating ? `Start ${DAY_NAMES[day]} workout` : "Start next workout";
+  const nextDayA = entry.day === "A" && day === "B" && !entry.wasLighterWeek
+    ? progress.prescriptions.A
+    : null;
+  const changedDayAExercises = nextDayA?.exercises.filter((exercise) => {
+    const before = entry.prescription.exercises.find((candidate) => candidate.movement === exercise.movement);
+    return !before || !sameTargets(before.targets, exercise.targets);
+  }) ?? [];
+
+  return (
+    <section className="panel next-workout-panel" aria-labelledby="next-workout-title">
+      <h2 id="next-workout-title" ref={headingRef} tabIndex={-1}>{title}</h2>
+      {isSoloRepeat ? <p className="same-dose-note">Same sets and reps</p> : prescription ? (
+        <ul className="next-workout-rows" aria-label="Next workout exercises">
+          {prescription.exercises.map((exercise) => {
+            const beforeTargets = changedByMovement.get(exercise.movement);
+            const exerciseChanged = beforeTargets !== undefined && !sameTargets(beforeTargets, exercise.targets)
+              || previous !== null && beforeTargets === undefined;
+            return (
+              <li className={`next-workout-row${exerciseChanged ? " is-changed" : ""}`} key={exercise.movement}>
+                <div className="next-workout-exercise-name">
+                  <span>{movementLabel[exercise.movement]}</span>
+                  {exerciseChanged && <span className="next-workout-change-label">Changed</span>}
+                </div>
+                <strong>{formatTargets(exercise.targets)}{exercise.targets.length > 1 && new Set(exercise.targets).size > 1 ? " reps" : ""}</strong>
+                {exerciseChanged && <p className="next-workout-change-copy">{changedExerciseCopy(beforeTargets, exercise.targets)}</p>}
+              </li>
+            );
+          })}
+          {previous?.exercises.filter((exercise) => !prescription.exercises.some((next) => next.movement === exercise.movement)).map((exercise) => (
+            <li className="next-workout-row is-changed" key={`removed-${exercise.movement}`}>
+              <div className="next-workout-exercise-name">
+                <span>{movementLabel[exercise.movement]}</span>
+                <span className="next-workout-change-label">Changed</span>
+              </div>
+              <strong>No longer in this workout</strong>
+            </li>
+          ))}
+          {changed && entry.wasLighterWeek === false && progress.lighterWeekEndsAt !== null && now < progress.lighterWeekEndsAt
+            && <li className="next-workout-context">Lighter week sets.</li>}
+        </ul>
+      ) : <p className="next-action-copy">Your next workout is being prepared.</p>}
+      {changedDayAExercises.length > 0 && <aside className="accepted-day-note" aria-label="Accepted Day A change">
+        <p className="eyebrow">Next Day A</p>
+        {changedDayAExercises.map((exercise) => <p className="accepted-day-row" key={exercise.movement}>
+          <span>{movementLabel[exercise.movement]}</span><strong>{formatTargets(exercise.targets)}</strong>
+        </p>)}
+      </aside>}
+      <button className="button button-primary next-workout-start" type="button" onClick={() => onOpenWorkout(day)}>{startLabel}</button>
+    </section>
+  );
+}
+
 function Confirmation({
   entry,
   progress,
-  hasOffer,
+  now,
+  offer,
   beginnerStarterOffer,
   onUndo,
   onOpenWorkout,
   onOpenTips,
   onPlanRetest,
   onUseChangedSetup,
+  onChooseBeginner,
+  onKeepBeginnerPlan,
+  onAcceptOffer,
+  onDeclineOffer,
+  headingRef,
+  nextHeadingRef,
+  offerHeadingRef,
+  beginnerHeadingRef,
 }: {
   entry: WorkoutEntry;
   progress: Progress;
-  hasOffer: boolean;
+  now: number;
+  offer: Offer | null;
   beginnerStarterOffer: boolean;
   onUndo: (eventId: string) => void;
   onOpenWorkout: (day?: TrainingDay) => void;
   onOpenTips: (trigger: HTMLElement) => void;
-  onPlanRetest: () => void;
+  onPlanRetest: (trigger: HTMLElement) => void;
   onUseChangedSetup: () => void;
+  onChooseBeginner: (movement: BeginnerStarter, expectedWorkoutId: string | null) => void;
+  onKeepBeginnerPlan: () => void;
+  onAcceptOffer: (offerId: string, movement?: Movement, setup?: string, choiceKind?: "sets" | "assistance", choiceId?: string) => void;
+  onDeclineOffer: (offerId: string) => void;
+  headingRef: Ref<HTMLHeadingElement>;
+  nextHeadingRef: Ref<HTMLHeadingElement>;
+  offerHeadingRef: Ref<HTMLHeadingElement>;
+  beginnerHeadingRef: Ref<HTMLHeadingElement>;
 }) {
   const undoAvailable = progress.undoReceipt?.eventId === entry.id;
   const cap = entry.capNotice === true;
+  const hasOffer = offer !== null;
   const tipsEligible = entry.tipsEligible === true && entry.outcome.kind === "about-right";
-  const title = cap
-    ? "You’ve reached the top of this workout."
-    : entry.outcome.kind === "difficult" ? "Make room to recover."
-      : entry.outcome.kind === "modified" ? "A different kind of session."
-        : "Ready for next time.";
-  const plannedDose = entry.prescription.exercises.map((exercise) => `${movementLabel[exercise.movement]} · ${formatTargets(exercise.targets)}`).join("; ");
-  const total = entry.prescription.exercises.reduce((sum, exercise) => sum + exercise.targets.reduce((subtotal, target) => subtotal + target, 0), 0);
-  const support = entry.prescription.exercises.some((exercise) => exercise.movement === "assisted")
-    ? ` · ${assistanceLabel(entry.assistanceMethod ?? progress.assistance).toLowerCase()} support`
-    : entry.prescription.exercises.some((exercise) => exercise.movement === "negative") ? " · foot-supported"
-      : " · bodyweight";
-  const primaryDay = progress.activeDay;
-  const primaryLabel = entry.day === "solo" ? "Repeat workout" : nextWorkoutLabel(progress.activeDay);
-  const nextPrescription = progress.prescriptions[entry.day];
-  const nextDoseLabel = nextPrescription?.exercises
-    .map((exercise) => `${movementLabel[exercise.movement]} · ${formatTargets(exercise.targets)}`).join("; ") ?? "";
-  const changedNextDose = !entry.wasLighterWeek && nextPrescription !== null && nextDoseLabel !== plannedDose;
-  const nextDoseDay = entry.day === "solo" ? "workout" : `Day ${entry.day}`;
-  const strictCap = cap && entry.testedMax >= 3 && entry.testedMax <= 4;
-  const alternatingDay = entry.day === "A" || entry.day === "B";
   const changedSupportAvailable = entry.outcome.kind === "modified" && entry.outcome.category === "changed-support"
     && entry.prescription.exercises.some((exercise) => exercise.movement === "assisted" || exercise.movement === "rows");
+  const changeCategory = entry.outcome.kind === "modified" ? entry.outcome.category : undefined;
+  const changeLabels = { "did-less": "Did less", "changed-support": "Changed support", "swapped-movement": "Swapped a movement", "something-else": "Something else" };
+  const strictCap = cap && entry.testedMax >= 3 && entry.testedMax <= 4;
+  const alternating = isAlternatingPlan(progress);
+  const capStartLabel = alternating ? `Start ${DAY_NAMES[progress.activeDay]} workout` : "Start next workout";
 
   return (
-    <section className="panel confirmation-card" aria-labelledby="confirmation-title">
-      <p className="eyebrow saved-eyebrow"><span aria-hidden="true">✓</span> Check-in saved</p>
-      <h2 id="confirmation-title">{strictCap ? "You’ve reached the top of strict work for now." : title}</h2>
-      <p className="saved-outcome">{feedbackLabel[entry.outcome.kind]}{entry.outcome.completion === "as-planned" ? " · as planned" : ""}</p>
-      <div className="saved-dose-panel">
-        <p className="eyebrow">{cap ? entry.day === "solo" ? "Repeat this workout" : `Day ${entry.day} · saved prescription`
-          : alternatingDay ? `Completed Day ${entry.day} dose` : "Completed workout dose"}</p>
-        <p className="saved-dose">{plannedDose}</p>
-        <p className="saved-dose-detail">{total} planned {total === 1 ? "rep" : "reps"}{support}</p>
-        {entry.outcome.completion === "as-planned" && !cap && <p className="saved-message">{changedNextDose
-          ? `Next ${nextDoseDay}: ${nextDoseLabel}.`
-          : alternatingDay
-            ? `You completed Day ${entry.day} clean and as planned. Repeat this dose when that day comes around again.`
-            : "You completed the plan clean and as planned. Keep this dose for next time."}</p>}
-        {cap && <p className="saved-message">{strictCap
-          ? "Assisted pull-ups can still progress. A fresh retest is optional."
-          : alternatingDay ? "This day stays at its planned dose. Your other workout can still progress."
-            : "Keep this workout at its planned dose. A fresh retest is optional."}</p>}
-      </div>
-      {entry.outcome.kind === "difficult" && <p className="safety-cue">Rest before the next workout. Stop if you feel pain or your form changes.</p>}
-      {entry.outcome.kind === "modified" && entry.outcome.category && <p className="history-note">Changed: {entry.outcome.category === "did-less" ? "Did less" : entry.outcome.category === "changed-support" ? "Changed support" : entry.outcome.category === "swapped-movement" ? "Swapped a movement" : "Something else"}.</p>}
-      {(!hasOffer || cap) && !beginnerStarterOffer && (
-        <div className="button-row saved-primary-row">
-          <button className="button button-primary" type="button" onClick={() => onOpenWorkout(primaryDay)}>{primaryLabel}</button>
-          {cap && <button className="button" type="button" onClick={onPlanRetest}>Plan a retest</button>}
-        </div>
-      )}
-      {beginnerStarterOffer && <p className="next-action-copy">Choose your next beginner workout before opening it.</p>}
-      {!cap && alternatingDay && <p className="next-action-copy">Open {DAY_NAMES[progress.activeDay]} when you’re ready.</p>}
+    <div className="saved-workout-recap">
+      <section className="confirmation-card" aria-labelledby="confirmation-title">
+        <h1 id="confirmation-title" ref={headingRef} className="saved-confirmation-title" tabIndex={-1}>
+          <span className="confirmation-check" aria-hidden="true">✓</span> Workout saved
+        </h1>
+        <p className="saved-outcome">{feedbackLabel[entry.outcome.kind]}{entry.outcome.completion === "as-planned" ? " · as planned" : ""}</p>
+        {cap && <p className="cap-guidance">{strictCap ? "Strict work stays at this dose. Assisted work can still progress." : "Keep this workout at its planned dose."}</p>}
+        <CompletedWorkout entry={entry} undoAvailable={undoAvailable} onUndo={onUndo} />
+        {entry.outcome.kind === "difficult" && <p className="safety-cue">Rest before the next workout. Stop if you feel pain or your form changes.</p>}
+        {changeCategory && <p className="history-note saved-change-category">Changed: {changeLabels[changeCategory]}.</p>}
+      </section>
+
+      {beginnerStarterOffer && <BeginnerStarterOffer
+        headingRef={beginnerHeadingRef}
+        onChoose={onChooseBeginner}
+        onKeep={onKeepBeginnerPlan}
+      />}
+      {offer && <OfferCard offer={offer} progress={progress} onAccept={onAcceptOffer} onDecline={onDeclineOffer} headingRef={offerHeadingRef} presentation="workout-recap" />}
+      {cap && offer && <button className="button button-cap-start" type="button" onClick={() => onOpenWorkout(progress.activeDay)}>{capStartLabel}</button>}
+      {!beginnerStarterOffer && !hasOffer && <NextWorkout entry={entry} progress={progress} now={now} onOpenWorkout={onOpenWorkout} headingRef={nextHeadingRef} />}
+
+      <WorkoutRetestReminder testedAt={progress.testedAt} now={now} onPlanRetest={onPlanRetest} />
       {tipsEligible && !hasOffer && (
         <div className="saved-tips-invitation">
           <p>Want your next workout to feel smoother?</p>
@@ -182,10 +318,7 @@ function Confirmation({
       )}
       {changedSupportAvailable && <button className="text-button changed-setup-invitation" type="button" onClick={onUseChangedSetup}>Use this setup next time</button>}
       {cap && <button className="text-button saved-secondary-link" type="button" onClick={(event) => onOpenTips(event.currentTarget)}>Form and rest tips</button>}
-      {hasOffer && <p className="next-action-copy">Review the next-step choice below. You can accept it or repeat your current plan.</p>}
-      {undoAvailable && <button className="text-button undo-link" type="button" onClick={() => onUndo(entry.id)}>Undo check-in</button>}
-      <p className="saved-max-note">Your tested max stays {entry.testedMax}.</p>
-    </section>
+    </div>
   );
 }
 
@@ -276,6 +409,37 @@ export function WorkoutScreen({
   const lastStepIndex = routeSteps.length - 1;
   const selectedStarter = beginnerStarterMovement(prescription);
   const beginnerStarterActive = progress.testedMax <= 2 && day === "solo" && selectedStarter !== null;
+  const confirmationHeadingRef = useRef<HTMLHeadingElement>(null);
+  const nextWorkoutHeadingRef = useRef<HTMLHeadingElement>(null);
+  const offerHeadingRef = useRef<HTMLHeadingElement>(null);
+  const beginnerHeadingRef = useRef<HTMLHeadingElement>(null);
+  const confirmationId = confirmed?.id ?? null;
+  const previousConfirmedId = useRef(confirmationId);
+  const hasOffer = offer !== null;
+  const decisionKey = offer || progress.beginnerStarterOffer
+    ? `${offer?.id ?? ""}|${progress.beginnerStarterOffer ? "beginner" : ""}`
+    : "none";
+  const previousDecision = useRef({ key: decisionKey, confirmationId });
+
+  useEffect(() => {
+    if (confirmationId !== null && previousConfirmedId.current !== confirmationId) {
+      window.requestAnimationFrame(() => confirmationHeadingRef.current?.focus());
+    }
+    previousConfirmedId.current = confirmationId;
+  }, [confirmationId]);
+
+  useEffect(() => {
+    const previous = previousDecision.current;
+    if (previous.key !== decisionKey && previous.key !== "none" && previous.confirmationId === confirmationId && confirmationId !== null) {
+      window.requestAnimationFrame(() => {
+        const target = progress.beginnerStarterOffer
+          ? beginnerHeadingRef.current
+          : hasOffer ? offerHeadingRef.current : nextWorkoutHeadingRef.current;
+        target?.focus();
+      });
+    }
+    previousDecision.current = { key: decisionKey, confirmationId };
+  }, [decisionKey, confirmationId, progress.beginnerStarterOffer, hasOffer]);
 
   const openStep = (index: number, focus = true) => {
     if (!activeWorkout) return;
@@ -329,16 +493,23 @@ export function WorkoutScreen({
         <Confirmation
           entry={confirmed}
           progress={progress}
-          hasOffer={offer !== null}
+          now={now}
+          offer={offer}
           beginnerStarterOffer={progress.beginnerStarterOffer}
           onUndo={onUndo}
           onOpenWorkout={onOpenWorkout}
           onOpenTips={onOpenTips}
           onPlanRetest={onPlanRetest}
           onUseChangedSetup={() => setSetupEntry(confirmed)}
+          onChooseBeginner={onChooseBeginner}
+          onKeepBeginnerPlan={onKeepBeginnerPlan}
+          onAcceptOffer={onAcceptOffer}
+          onDeclineOffer={onDeclineOffer}
+          headingRef={confirmationHeadingRef}
+          nextHeadingRef={nextWorkoutHeadingRef}
+          offerHeadingRef={offerHeadingRef}
+          beginnerHeadingRef={beginnerHeadingRef}
         />
-        {progress.beginnerStarterOffer && <BeginnerStarterOffer onChoose={onChooseBeginner} onKeep={onKeepBeginnerPlan} />}
-        {offer && <OfferCard offer={offer} progress={progress} onAccept={onAcceptOffer} onDecline={onDeclineOffer} />}
       </div>
     );
   }

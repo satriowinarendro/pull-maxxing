@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { HistoryEntry, Progress } from "../training/model";
-import { isRetestDue } from "../training/model";
 import { matchesRetestContext, previewRetest, retestPlanLabel, type RetestContext, type RetestPreview } from "../training/retests";
 import { feedbackLabel, movementLabel } from "../training/labels";
 import { FINAL_MILESTONE, formatTargets, lighterPrescription, nextMilestone, parseMaxInput } from "../training/program";
@@ -9,13 +8,13 @@ import { WorkoutExerciseSummary } from "./WorkoutExerciseSummary";
 import { workoutExerciseSummaries } from "../training/workoutSummary";
 import strictArt from "../assets/varsity/strict-poses.webp?no-inline";
 import { GuideFigure } from "./GuideFigure";
+import { WorkoutRetestReminder } from "./WorkoutRetestReminder";
 
 interface ProgressScreenProps {
   progress: Progress;
   revision: number;
   now: number;
   onRetest: (max: number, expectedContext: RetestContext, expectedRevision: number, previewedAt: number) => Promise<boolean>;
-  onDefer: () => void;
   retestResultId: string | null;
   startRetest: boolean;
   onRetestStarted: () => void;
@@ -218,23 +217,6 @@ function RetestFlow({ open, progress, revision, now, onRetest, onBack }: {
   );
 }
 
-function RetestInvitation({ progress, now, onOpenRetest, onDefer }: Pick<ProgressScreenProps, "progress" | "now" | "onDefer"> & { onOpenRetest: () => void }) {
-  const due = isRetestDue(progress, now);
-  const dueAt = progress.retestDeferredUntil !== null && now < progress.retestDeferredUntil
-    ? progress.retestDeferredUntil
-    : progress.testedAt + 28 * 24 * 60 * 60 * 1000;
-  return (
-    <section className="panel retest-card" aria-labelledby="retest-overview-title">
-      <p className="eyebrow">Four-week check-in</p>
-      <h2 id="retest-overview-title">{due ? "Ready for a retest?" : "Next clean test"}</h2>
-      {due ? <p>A reminder is ready. Choose a fresh, recovered day and use the same clean-rep standard.</p>
-        : <p>Next reminder: {dateLabel(dueAt, true)}. You can record a new result any time.</p>}
-      <button className="button button-primary" type="button" onClick={onOpenRetest}>Plan a retest</button>
-      {due && <button className="text-button" type="button" onClick={onDefer}>Remind me in a week</button>}
-    </section>
-  );
-}
-
 function RetestResultCard({ entry, progress, onOpenWorkout, onOpenTips, onDismiss }: {
   entry: Extract<HistoryEntry, { kind: "retest" }>;
   progress: Progress;
@@ -274,7 +256,7 @@ function RetestResultCard({ entry, progress, onOpenWorkout, onOpenTips, onDismis
   );
 }
 
-export function ProgressScreen({ progress, revision, now, onRetest, onDefer, retestResultId, startRetest, onRetestStarted, onCancelRetest, onOpenWorkout, onOpenTips, onDismissRetestResult }: ProgressScreenProps) {
+export function ProgressScreen({ progress, revision, now, onRetest, retestResultId, startRetest, onRetestStarted, onCancelRetest, onOpenWorkout, onOpenTips, onDismissRetestResult }: ProgressScreenProps) {
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const [retestOpen, setRetestOpen] = useState(false);
   const startRetestHandled = useRef(false);
@@ -300,8 +282,8 @@ export function ProgressScreen({ progress, revision, now, onRetest, onDefer, ret
     setRetestOpen(true);
     onRetestStarted();
   }, [startRetest, onRetestStarted]);
-  const openRetest = () => {
-    retestTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const openRetest = (trigger: HTMLElement) => {
+    retestTrigger.current = trigger;
     setRetestOpen(true);
   };
   const closeRetest = () => {
@@ -346,13 +328,7 @@ export function ProgressScreen({ progress, revision, now, onRetest, onDefer, ret
         )}
       </section>
 
-      <RetestInvitation
-        key={`${progress.testedAt}-${progress.testedMax}-${progress.history.find((entry) => entry.kind === "retest")?.id ?? "initial"}`}
-        progress={progress}
-        now={now}
-        onOpenRetest={openRetest}
-        onDefer={onDefer}
-      />
+      <WorkoutRetestReminder testedAt={progress.testedAt} now={now} onPlanRetest={openRetest} />
 
       <section className="panel history-card" aria-labelledby="history-title">
         <div className="history-heading">

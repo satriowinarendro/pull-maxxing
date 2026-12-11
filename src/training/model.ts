@@ -383,7 +383,11 @@ export function isAlternatingPlan(progress: Progress): boolean {
   return progress.prescriptions.A !== null && progress.prescriptions.B !== null;
 }
 
+export function retestDueAt(testedAt: number): number {
+  const testedDate = new Date(testedAt);
+  return new Date(testedDate.getFullYear(), testedDate.getMonth(), testedDate.getDate() + 28).getTime();
+}
+
 export function isRetestDue(progress: Progress, now: number): boolean {
-  if (progress.retestDeferredUntil !== null && now < progress.retestDeferredUntil) return false;
-  return now >= progress.testedAt + 28 * 24 * 60 * 60 * 1000;
+  return now >= retestDueAt(progress.testedAt);
 }
