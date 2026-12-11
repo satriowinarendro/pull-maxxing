@@ -99,6 +99,11 @@ function markCycleChanged(progress: Progress, days: readonly TrainingDay[]): Pro
   return { ...progress, testCycleChanged, comfortableStreaks, aboutRightStreaks, ceilingStreaks, acceptedHarderSetups };
 }
 
+function markAssistancePreferenceChanged(progress: Progress, days: readonly TrainingDay[]): Progress {
+  const changed = markCycleChanged(progress, days);
+  return { ...changed, comfortableStreaks: progress.comfortableStreaks };
+}
+
 function clampRecoveryForSetup(progress: Progress, recovery: Progress["recovery"], movement: "assisted" | "rows"): Progress["recovery"] {
   const next = { ...recovery };
   for (const day of ["solo", "A", "B"] as const) {
@@ -880,16 +885,19 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
       const affected = (["solo", "A", "B"] as const).filter((day) =>
         progress.prescriptions[day]?.exercises.some((exercise) => exercise.movement === "assisted"),
       );
-      const changed = markCycleChanged(progress, affected);
-      const offers = progress.offers.filter((offer) => offer.kind === "lighter-week"
-        || (offer.kind !== "movement-choice" && offer.movement !== "assisted")
-        || (offer.kind === "movement-choice" && !offer.choices.some((choice) => choice.movement === "assisted")));
+      const changed = markAssistancePreferenceChanged(progress, affected);
       const next = {
         ...changed,
         assistance: action.method,
-        offers,
       };
-      return syncActiveWorkout({ ...next, recovery: clampRecoveryForSetup(next, progress.recovery, "assisted") }, progress.activeWorkout?.openedAt ?? progress.testedAt);
+      const updated = {
+        ...next,
+        recovery: clampRecoveryForSetup(next, progress.recovery, "assisted"),
+      };
+      return syncActiveWorkout({
+        ...updated,
+        offers: progress.offers.filter((offer) => offerMatchesCurrent(updated, offer)),
+      }, progress.activeWorkout?.openedAt ?? progress.testedAt);
     }
     case "SET_ASSISTANCE_SETUP": {
       if (!action.setup.trim() || action.setup.trim().length > 120) return progress;
@@ -898,17 +906,20 @@ export function applyTrainingAction(progress: Progress, action: TrainingAction):
       const affected = action.method === progress.assistance
         ? (["solo", "A", "B"] as const).filter((day) => progress.prescriptions[day]?.exercises.some((exercise) => exercise.movement === "assisted"))
         : [];
-      const changed = markCycleChanged(progress, affected);
+      const changed = markAssistancePreferenceChanged(progress, affected);
       const next = {
         ...changed,
         assistanceSetups: { ...progress.assistanceSetups, [action.method]: setup },
-        offers: affected.length ? removeMovementOffers(progress.offers, "assisted") : progress.offers,
       };
-      return syncActiveWorkout({
+      const updated = {
         ...next,
         recovery: affected.length && action.method === progress.assistance
           ? clampRecoveryForSetup(next, progress.recovery, "assisted")
           : progress.recovery,
+      };
+      return syncActiveWorkout({
+        ...updated,
+        offers: progress.offers.filter((offer) => offerMatchesCurrent(updated, offer)),
       }, progress.activeWorkout?.openedAt ?? progress.testedAt);
     }
     case "SET_ROW_SETUP": {
