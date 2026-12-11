@@ -82,6 +82,32 @@ async function saveCheckIn(user: ReturnType<typeof userEvent.setup>, feedback: "
   await screen.findByText("Check-in saved");
 }
 
+async function repeatSavedWorkout(user: ReturnType<typeof userEvent.setup>) {
+  const repeat = screen.queryByRole("button", { name: "Repeat workout" })
+    ?? screen.getByRole("button", { name: "Repeat current workout" });
+  await user.click(repeat);
+  await screen.findByRole("heading", { name: "Warm up" });
+}
+
+async function chooseLearnAssistance(user: ReturnType<typeof userEvent.setup>, method: "foot" | "band" | "machine") {
+  await user.click(screen.getByRole("link", { name: "Learn" }));
+  await user.click(screen.getByRole("button", { name: "Assisted pull-up" }));
+  await user.selectOptions(screen.getByLabelText("Assistance"), method);
+}
+
+async function earnMaxFourStrictIncrease(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole("heading", { name: "Warm up" });
+  await goToCheckIn(user);
+  await saveCheckIn(user, "Comfortable");
+  await repeatSavedWorkout(user);
+  await goToCheckIn(user);
+  await saveCheckIn(user, "Comfortable");
+  await user.click(screen.getByRole("button", { name: "Try Strict pull-ups · 3 / 2 / 2" }));
+  await repeatSavedWorkout(user);
+  await goToCheckIn(user);
+  await saveCheckIn(user, "Comfortable");
+}
+
 async function openDayBAfterCheckIn(user: ReturnType<typeof userEvent.setup>) {
   const scheduledWorkout = screen.queryByRole("button", { name: /^Open Day [AB] workout$/ })
     ?? screen.queryByRole("button", { name: "Repeat workout" });
@@ -562,6 +588,50 @@ describe("application training flows", () => {
     expect(after.prescriptions).toEqual(before.prescriptions);
     expect(after.history[0]).toMatchObject({ outcome: { kind: "modified", category: "changed-support" } });
   });
+
+  it("keeps a max-four increase through Learn toggles and preserves its exact rep offer", async () => {
+    seedProgress(createProgress(4, Date.now(), "max-four-assistance-toggle"));
+    const user = userEvent.setup();
+    render(<App />);
+
+    await earnMaxFourStrictIncrease(user);
+    await chooseLearnAssistance(user, "band");
+    await chooseLearnAssistance(user, "foot");
+    await user.click(screen.getByRole("link", { name: "Workout" }));
+    await repeatSavedWorkout(user);
+    await goToCheckIn(user);
+    expect(screen.getByText("Strict pull-ups · 3 / 2 / 2; Assisted pull-ups · 2 sets of 5")).toBeInTheDocument();
+    await saveCheckIn(user, "Comfortable");
+
+    expect(screen.getByRole("button", { name: "Try Strict pull-ups · 3 / 3 / 2" })).toBeInTheDocument();
+    await chooseLearnAssistance(user, "machine");
+    await user.click(screen.getByRole("link", { name: "Workout" }));
+
+    const strictIncrease = screen.getByRole("button", { name: "Try Strict pull-ups · 3 / 3 / 2" });
+    expect(strictIncrease).toBeInTheDocument();
+    await user.click(strictIncrease);
+    expect(savedSnapshot().progress.prescriptions.solo?.exercises[0]?.targets).toEqual([3, 3, 2]);
+    expect(savedSnapshot().progress.assistance).toBe("machine");
+  });
+
+  it.each(["band", "machine"] as const)(
+    "keeps the max-four Comfortable streak when %s stays selected for workout four",
+    async (method) => {
+      seedProgress(createProgress(4, Date.now(), `max-four-assistance-${method}`));
+      const user = userEvent.setup();
+      render(<App />);
+
+      await earnMaxFourStrictIncrease(user);
+      await chooseLearnAssistance(user, method);
+      await user.click(screen.getByRole("link", { name: "Workout" }));
+      await repeatSavedWorkout(user);
+      await goToCheckIn(user);
+      await saveCheckIn(user, "Comfortable");
+
+      expect(screen.getByRole("button", { name: "Try Strict pull-ups · 3 / 3 / 2" })).toBeInTheDocument();
+      expect(savedSnapshot().progress.assistance).toBe(method);
+    },
+  );
 
   it("guides a beginner through supported negatives, switch-back to easy rows, and a matching check-in", async () => {
     const user = userEvent.setup();

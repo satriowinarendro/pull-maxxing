@@ -330,6 +330,117 @@ describe("v4 saved workout progression", () => {
     expect(progress.aboutRightStreaks.solo).toBe(0);
   });
 
+  it("preserves the Comfortable count across support preference edits at the same assistance level", () => {
+    let progress = createProgress(4, 0, "one");
+    progress = complete(progress, "comfortable", "one", 1);
+    progress.aboutRightStreaks.solo = 1;
+    progress.ceilingStreaks.solo = 1;
+    const assistanceLevel = progress.assistanceLevel;
+
+    progress = applyTrainingAction(progress, { type: "SET_ASSISTANCE", method: "band" });
+    expect(progress.comfortableStreaks.solo).toBe(1);
+    expect(progress.assistanceLevel).toBe(assistanceLevel);
+    expect(progress.aboutRightStreaks.solo).toBe(0);
+    expect(progress.ceilingStreaks.solo).toBe(0);
+    expect(progress.testCycleChanged.solo).toBe(true);
+
+    progress = open(progress, "two", 2);
+    progress = applyTrainingAction(progress, {
+      type: "SET_ASSISTANCE_SETUP", method: "band", setup: "Same band, adjusted anchor",
+    });
+    expect(progress.comfortableStreaks.solo).toBe(1);
+    expect(progress.assistanceLevel).toBe(assistanceLevel);
+    expect(progress.activeWorkout).toMatchObject({
+      assistanceMethod: "band",
+      assistanceSetup: "Same band, adjusted anchor",
+    });
+  });
+
+  it("resets other assisted-day streaks when a user accepts a real assistance-level change", () => {
+    let progress = createProgress(10, 0, "a-one");
+    const dayA = {
+      day: "A" as const,
+      exercises: [
+        { movement: "strict" as const, targets: [7, 5, 5] },
+        { movement: "assisted" as const, targets: [8, 8] },
+      ],
+    };
+    const dayB = {
+      day: "B" as const,
+      exercises: [
+        { movement: "strict" as const, targets: [3, 3, 3, 3, 3] },
+        { movement: "assisted" as const, targets: [8, 8] },
+      ],
+    };
+    progress = {
+      ...progress,
+      prescriptions: { ...progress.prescriptions, A: dayA, B: dayB },
+      activeWorkout: { ...progress.activeWorkout!, displayedPrescription: dayA },
+    };
+    progress = complete(progress, "comfortable", "a-one", 1);
+    progress = selectDay(progress, "A", 2);
+    progress = open(progress, "a-two", 3);
+    progress = complete(progress, "comfortable", "a-two", 4);
+
+    const offer = progress.offers[0];
+    if (!offer || offer.kind !== "movement-choice") throw new Error("Expected a mixed progression offer");
+    const assistanceChoice = offer.choices.find((choice) => choice.kind === "assistance");
+    if (!assistanceChoice || assistanceChoice.kind !== "assistance") throw new Error("Expected an assistance-level choice");
+    progress.comfortableStreaks.B = 1;
+    progress = applyTrainingAction(progress, {
+      type: "ACCEPT_OFFER",
+      offerId: offer.id,
+      choiceKind: "assistance",
+      choiceId: assistanceChoice.choiceId,
+      setup: "Slightly less foot support",
+      now: 5,
+    });
+
+    expect(progress.assistanceLevel).toBe(2);
+    expect(progress.comfortableStreaks).toEqual({ solo: 0, A: 0, B: 0 });
+  });
+
+  it("expires a pending assistance-level choice when its source method changes", () => {
+    let progress = createProgress(4, 0, "one");
+    const plan = {
+      day: "solo" as const,
+      exercises: [
+        { movement: "strict" as const, targets: [2, 2, 2] },
+        { movement: "assisted" as const, targets: [8, 8] },
+      ],
+    };
+    progress = {
+      ...progress,
+      prescriptions: { ...progress.prescriptions, solo: plan },
+      activeWorkout: { ...progress.activeWorkout!, displayedPrescription: plan },
+    };
+    progress = complete(progress, "comfortable", "one", 1);
+    progress = open(progress, "two", 2);
+    progress = complete(progress, "comfortable", "two", 3);
+
+    const offer = progress.offers[0];
+    if (!offer || offer.kind !== "movement-choice") throw new Error("Expected a mixed progression offer");
+    const assistanceChoice = offer.choices.find((choice) => choice.kind === "assistance");
+    if (!assistanceChoice || assistanceChoice.kind !== "assistance") throw new Error("Expected an assistance-level choice");
+
+    progress = applyTrainingAction(progress, { type: "SET_ASSISTANCE", method: "band" });
+    expect(progress.offers).not.toContainEqual(expect.objectContaining({ id: offer.id }));
+    const afterChange = progress;
+    progress = applyTrainingAction(progress, {
+      type: "ACCEPT_OFFER",
+      offerId: offer.id,
+      choiceKind: "assistance",
+      choiceId: assistanceChoice.choiceId,
+      setup: "Less foot support",
+      now: 4,
+    });
+
+    expect(progress).toBe(afterChange);
+    expect(progress.assistanceLevel).toBe(1);
+    expect(progress.assistance).toBe("band");
+    expect(progress.assistanceSetups.band).toBe("Same band and anchor point");
+  });
+
   it("remembers separate beginner doses and rejects stale movement switches", () => {
     let progress = createProgress(0, 0, "first-negative");
     expect(progress.prescriptions.solo).toEqual({ day: "solo", exercises: [{ movement: "negative", targets: [2, 2] }] });
