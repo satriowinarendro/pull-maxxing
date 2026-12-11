@@ -21,7 +21,7 @@ interface ProgressScreenProps {
   onRetestStarted: () => void;
   onCancelRetest: () => void;
   onOpenWorkout: () => void;
-  onOpenTips: () => void;
+  onOpenTips: (trigger: HTMLElement) => void;
   onDismissRetestResult: () => void;
 }
 
@@ -239,7 +239,7 @@ function RetestResultCard({ entry, progress, onOpenWorkout, onOpenTips, onDismis
   entry: Extract<HistoryEntry, { kind: "retest" }>;
   progress: Progress;
   onOpenWorkout: () => void;
-  onOpenTips: () => void;
+  onOpenTips: (trigger: HTMLElement) => void;
   onDismiss: () => void;
 }) {
   const prescription = progress.activeWorkout?.displayedPrescription ?? progress.prescriptions[progress.activeDay];
@@ -267,7 +267,7 @@ function RetestResultCard({ entry, progress, onOpenWorkout, onOpenTips, onDismis
       <p className="retest-result-note">This records the test itself. It does not add another workout.</p>
       <div className="button-row retest-result-actions">
         <button className="button button-primary" type="button" onClick={onOpenWorkout}>{prompt?.kind === "unchanged-workout" ? "Keep this workout" : "Open workout"}</button>
-        {prompt?.kind === "unchanged-workout" && <button className="button" type="button" onClick={onOpenTips}>Review what’s holding you back</button>}
+        {prompt?.kind === "unchanged-workout" && <button className="button" type="button" onClick={(event) => onOpenTips(event.currentTarget)}>Review what’s holding you back</button>}
       </div>
       <button className="text-button retest-history-link" type="button" onClick={onDismiss}>View retest in history</button>
     </section>

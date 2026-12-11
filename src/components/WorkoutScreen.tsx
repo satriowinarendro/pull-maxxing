@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ActiveWorkout, BeginnerStarter, GuideMovement, Movement, Offer, Progress, TrainingDay, WorkoutEntry, WorkoutOutcome } from "../training/model";
 import type { ApplySetupChangeAction } from "../training/progress";
 import { currentPrescription } from "../training/progress";
@@ -23,15 +24,17 @@ const progressMovementLabel: Record<Movement, string> = {
 interface WorkoutScreenProps {
   progress: Progress;
   now: number;
+  isMobileNavigation: boolean;
+  mobileDockActionsTarget: HTMLElement | null;
   onSwitchDay: (day: TrainingDay) => void;
   onChooseBeginner: (movement: BeginnerStarter, expectedWorkoutId: string | null) => void;
   onKeepBeginnerPlan: () => void;
   onCheckIn: (outcome: WorkoutOutcome, expected: ActiveWorkout) => void | Promise<boolean>;
   onUndo: (eventId: string) => void;
   onOpenWorkout: (day?: TrainingDay) => void;
-  onOpenGuide: (movement: GuideMovement) => void;
-  onWarmup: () => void;
-  onOpenTips: () => void;
+  onOpenGuide: (movement: GuideMovement, trigger: HTMLButtonElement) => void;
+  onWarmup: (trigger: HTMLButtonElement) => void;
+  onOpenTips: (trigger: HTMLElement) => void;
   onOpenProgress: () => void;
   onPlanRetest: () => void;
   onApplySetupChange: (action: ApplySetupChangeAction) => Promise<boolean>;
@@ -111,7 +114,7 @@ function Confirmation({
   beginnerStarterOffer: boolean;
   onUndo: (eventId: string) => void;
   onOpenWorkout: (day?: TrainingDay) => void;
-  onOpenTips: () => void;
+  onOpenTips: (trigger: HTMLElement) => void;
   onPlanRetest: () => void;
   onUseChangedSetup: () => void;
 }) {
@@ -174,11 +177,11 @@ function Confirmation({
       {tipsEligible && !hasOffer && (
         <div className="saved-tips-invitation">
           <p>Want your next workout to feel smoother?</p>
-          <button className="text-button" type="button" onClick={onOpenTips}>Form and rest tips</button>
+          <button className="text-button" type="button" onClick={(event) => onOpenTips(event.currentTarget)}>Form and rest tips</button>
         </div>
       )}
       {changedSupportAvailable && <button className="text-button changed-setup-invitation" type="button" onClick={onUseChangedSetup}>Use this setup next time</button>}
-      {cap && <button className="text-button saved-secondary-link" type="button" onClick={onOpenTips}>Form and rest tips</button>}
+      {cap && <button className="text-button saved-secondary-link" type="button" onClick={(event) => onOpenTips(event.currentTarget)}>Form and rest tips</button>}
       {hasOffer && <p className="next-action-copy">Review the next-step choice below. You can accept it or repeat your current plan.</p>}
       {undoAvailable && <button className="text-button undo-link" type="button" onClick={() => onUndo(entry.id)}>Undo check-in</button>}
       <p className="saved-max-note">Your tested max stays {entry.testedMax}.</p>
@@ -216,6 +219,8 @@ function EmptyWorkout({ progress, now, onOpenWorkout, onOpenProgress, onChooseBe
 export function WorkoutScreen({
   progress,
   now,
+  isMobileNavigation,
+  mobileDockActionsTarget,
   onSwitchDay,
   onChooseBeginner,
   onKeepBeginnerPlan,
@@ -268,6 +273,7 @@ export function WorkoutScreen({
     { kind: "check-in" as const, fullName: "Check in", progressLabel: "Check in" },
   ];
   const currentStepIndex = Math.min(activeStepIndex, routeSteps.length - 1);
+  const lastStepIndex = routeSteps.length - 1;
   const selectedStarter = beginnerStarterMovement(prescription);
   const beginnerStarterActive = progress.testedMax <= 2 && day === "solo" && selectedStarter !== null;
 
@@ -287,6 +293,24 @@ export function WorkoutScreen({
     }
     onSwitchDay(nextDay);
   };
+  const goBackOneStep = () => {
+    if (currentStepIndex === lastStepIndex) {
+      const origin = checkInOrigin.current ?? lastStepIndex - 1;
+      checkInOrigin.current = null;
+      openStep(origin);
+    } else {
+      openStep(currentStepIndex - 1);
+    }
+  };
+  const nextAction = currentStepIndex < lastStepIndex
+    ? currentStepIndex + 1 === lastStepIndex ? "Go to check-in" : `Go to ${routeSteps[currentStepIndex + 1]!.fullName.toLowerCase()}`
+    : null;
+  const renderStepActionButtons = () => (
+    <div className="workout-footer-actions" role="group" aria-label="Workout step actions">
+      {currentStepIndex > 0 && <button className="button" type="button" onClick={goBackOneStep}>Back</button>}
+      {nextAction && <button className="button button-primary" type="button" onClick={() => openStep(currentStepIndex + 1)}>{nextAction}</button>}
+    </div>
+  );
 
   if (!activeWorkout && confirmed && setupEntry) {
     return <ChangedSupportSetupScreen
@@ -345,6 +369,7 @@ export function WorkoutScreen({
   />;
 
   return (
+    <>
     <div className="screen-content training-screen workout-session">
       <header className="workout-intro">
         <div className="workout-intro-title">
@@ -382,7 +407,7 @@ export function WorkoutScreen({
         <p>Move gently for 5–10 minutes.</p>
         <WarmupPracticeSuggestion testedMax={progress.testedMax} prescription={prescription} />
         <p>After the easy set, rest until you feel ready for the working sets.</p>
-        <button className="text-button warmup-guide-step-link" type="button" onClick={onWarmup}>Warm-up guide</button>
+        <button className="text-button warmup-guide-step-link" type="button" onClick={(event) => onWarmup(event.currentTarget)}>Warm-up guide</button>
       </section>
 
       {prescription.exercises.map((exercise, index) => {
@@ -442,7 +467,12 @@ export function WorkoutScreen({
         />
       </section>
 
-      <div className="workout-help-link"><button className="text-button" type="button" onClick={onOpenTips}>Form and rest tips</button></div>
+      <div className="workout-page-links">
+        <button className="text-button" type="button" onClick={(event) => onOpenTips(event.currentTarget)}>Form and rest tips</button>
+        {isMobileNavigation && currentStepIndex < lastStepIndex - 1 && (
+          <button className="text-button workout-early-check-in-inline" type="button" onClick={() => openStep(lastStepIndex)}>Go to check-in</button>
+        )}
+      </div>
       <details className="schedule-details">
         <summary>Weekly schedule</summary>
         <p>{progress.testedMax <= 4
@@ -450,39 +480,16 @@ export function WorkoutScreen({
           : "Leave at least one nontraining day between strength workouts. Rest longer when you need it."}</p>
       </details>
 
-      <div className="workout-footer" role="group" aria-label="Workout step actions">
-        <div className="workout-footer-actions">
-          {currentStepIndex > 0 && (
-            <button
-              className="button"
-              type="button"
-              onClick={() => {
-                if (currentStepIndex === routeSteps.length - 1) {
-                  const origin = checkInOrigin.current ?? routeSteps.length - 2;
-                  checkInOrigin.current = null;
-                  openStep(origin);
-                } else {
-                  openStep(currentStepIndex - 1);
-                }
-              }}
-            >Back</button>
-          )}
-          {currentStepIndex < routeSteps.length - 1 && (
-            <button
-              className="button button-primary"
-              type="button"
-              onClick={() => openStep(currentStepIndex + 1)}
-            >{currentStepIndex + 1 === routeSteps.length - 1
-              ? "Go to check-in"
-              : `Go to ${routeSteps[currentStepIndex + 1]!.fullName.toLowerCase()}`}</button>
-          )}
-        </div>
-        {currentStepIndex < routeSteps.length - 2 && (
-          <button className="text-button workout-early-check-in" type="button" onClick={() => openStep(routeSteps.length - 1)}>
+      <div className="workout-footer" hidden={isMobileNavigation}>
+        {renderStepActionButtons()}
+        {currentStepIndex < lastStepIndex - 1 && (
+          <button className="text-button workout-early-check-in" type="button" onClick={() => openStep(lastStepIndex)}>
             Go to check-in
           </button>
         )}
       </div>
     </div>
+    {isMobileNavigation && mobileDockActionsTarget !== null && createPortal(renderStepActionButtons(), mobileDockActionsTarget)}
+    </>
   );
 }

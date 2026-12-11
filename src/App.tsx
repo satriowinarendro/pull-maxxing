@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BaselineScreen } from "./components/BaselineScreen";
 import { FormGuideScreen } from "./components/FormGuideScreen";
 import { Navigation, type AppTab } from "./components/Navigation";
@@ -12,6 +12,7 @@ import { WorkoutWarmupScreen } from "./components/WorkoutWarmupScreen";
 
 function tabFromHash(hash: string): AppTab | null {
   switch (hash) {
+    case "":
     case "#training": return "training";
     case "#progress": return "progress";
     case "#guide": return "guide";
@@ -26,6 +27,38 @@ function makeId(): string {
 
 const RETEST_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000;
 const MAX_TIMEOUT_MS = 2_000_000_000;
+
+function useMobileNavigation(): boolean {
+  const readViewport = () => typeof window.matchMedia === "function"
+    ? window.matchMedia("(max-width: 760px)").matches
+    : window.innerWidth <= 760;
+  const [isMobile, setIsMobile] = useState(readViewport);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") {
+      const update = () => setIsMobile(window.innerWidth <= 760);
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+
+    const query = window.matchMedia("(max-width: 760px)");
+    const update = (event?: MediaQueryListEvent) => setIsMobile(event?.matches ?? query.matches);
+    update();
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", update);
+      return () => query.removeEventListener("change", update);
+    }
+    query.addListener(update);
+    return () => query.removeListener(update);
+  }, []);
+
+  return isMobile;
+}
+
+function activeWorkoutKey(progress: ReturnType<typeof useProgress>["progress"]): string | null {
+  const workout = progress?.activeWorkout;
+  return workout ? `${workout.id}:${workout.day}` : null;
+}
 
 function useBoundaryClock(progress: ReturnType<typeof useProgress>["progress"]): number {
   const [now, setNow] = useState(() => Date.now());
@@ -101,6 +134,7 @@ export function App() {
   const controller = useProgress();
   const now = useBoundaryClock(controller.progress);
   const progress = controller.progress;
+  const isMobileNavigation = useMobileNavigation();
   const [tab, setTab] = useState<AppTab>(() => tabFromHash(window.location.hash) ?? "training");
   const [guideMovement, setGuideMovement] = useState<GuideMovement>("strict");
   const [helpMode, setHelpMode] = useState<"tips" | "warmup" | null>(null);
@@ -111,19 +145,84 @@ export function App() {
   const [retestBackToTraining, setRetestBackToTraining] = useState(false);
   const [retestResultId, setRetestResultId] = useState<string | null>(null);
   const [showGuideBack, setShowGuideBack] = useState(false);
+  const [mobileDockActionsTarget, setMobileDockActionsTarget] = useState<HTMLElement | null>(null);
   const helpTrigger = useRef<HTMLElement | null>(null);
   const retestOriginTrigger = useRef<HTMLElement | null>(null);
+  const mobileDock = useRef<HTMLDivElement | null>(null);
   const guideOrigin = useRef<{ trigger: HTMLElement | null; scrollTop: number } | null>(null);
   const internalHash = useRef<string | null>(null);
   const helpScrollTop = useRef(0);
   const focusGuideHeading = useRef(false);
+  const workoutScroll = useRef<{ key: string; top: number } | null>(null);
+  const currentWorkoutKey = activeWorkoutKey(progress);
+  const previousWorkoutKey = useRef(currentWorkoutKey);
+  const progressRef = useRef(progress);
+  const tabRef = useRef(tab);
+  const helpActiveRef = useRef(false);
+
+  useLayoutEffect(() => {
+    progressRef.current = progress;
+    tabRef.current = tab;
+    helpActiveRef.current = helpMode !== null;
+  }, [progress, tab, helpMode]);
+
+  const saveWorkoutScroll = () => {
+    const current = progressRef.current;
+    const key = activeWorkoutKey(current);
+    if (tabRef.current === "training" && !helpActiveRef.current && key !== null) {
+      workoutScroll.current = { key, top: window.scrollY };
+    }
+  };
+
+  const restoreWorkoutScroll = (scrollTop?: number, trigger?: HTMLElement | null, focusTab = false) => {
+    const key = activeWorkoutKey(progressRef.current);
+    const saved = key !== null && workoutScroll.current?.key === key ? workoutScroll.current.top : 0;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: scrollTop ?? saved, behavior: "auto" });
+      if (trigger) trigger.focus({ preventScroll: true });
+      else if (focusTab) document.querySelector<HTMLElement>(`.primary-nav a[href="#${tabRef.current}"]`)?.focus({ preventScroll: true });
+    });
+  };
+
+  useEffect(() => {
+    const onScroll = () => saveWorkoutScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (previousWorkoutKey.current === currentWorkoutKey) return;
+    previousWorkoutKey.current = currentWorkoutKey;
+    workoutScroll.current = null;
+    if (tabRef.current === "training") {
+      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "auto" }));
+    }
+  }, [currentWorkoutKey]);
+
+  useLayoutEffect(() => {
+    const dock = mobileDock.current;
+    if (!dock) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--mobile-dock-clearance", `${Math.ceil(dock.getBoundingClientRect().height)}px`);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(dock);
+    window.addEventListener("resize", measure, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      root.style.removeProperty("--mobile-dock-clearance");
+    };
+  }, [isMobileNavigation]);
 
   useEffect(() => {
     const onHashChange = () => {
       const next = tabFromHash(window.location.hash);
       if (next) {
         const internalNavigation = internalHash.current === window.location.hash;
+        const previous = tabRef.current;
         internalHash.current = null;
+        tabRef.current = next;
         setTab(next);
         setHelpMode(null);
         setHelpCue(null);
@@ -132,6 +231,19 @@ export function App() {
           setStartRetest(false);
           setRetestBackToTraining(false);
           setRetestResultId(null);
+          const origin = next === "training" ? guideOrigin.current : null;
+          if (origin) {
+            guideOrigin.current = null;
+            setShowGuideBack(false);
+            restoreWorkoutScroll(origin.scrollTop, origin.trigger, false);
+          } else if (next === "training" && previous !== "training") {
+            restoreWorkoutScroll(undefined, null, true);
+          } else if (previous !== next) {
+            window.requestAnimationFrame(() => {
+              window.scrollTo({ top: 0, behavior: "auto" });
+              document.querySelector<HTMLElement>(`.primary-nav a[href="#${next}"]`)?.focus({ preventScroll: true });
+            });
+          }
         }
       }
     };
@@ -146,23 +258,32 @@ export function App() {
   }, [tab]);
 
   const goTo = (next: AppTab) => {
+    const previous = tabRef.current;
+    const returningFromHelp = previous === "training" && next === "training" && helpActiveRef.current;
+    if (previous === "training" && next !== "training") saveWorkoutScroll();
+    const helpTop = helpScrollTop.current;
+    const helpOrigin = helpTrigger.current;
     guideOrigin.current = null;
     setShowGuideBack(false);
     setHelpMode(null);
     setHelpCue(null);
     setHelpOriginTab(null);
     setRetestResultId(null);
+    tabRef.current = next;
     setTab(next);
     const nextHash = `#${next}`;
     if (window.location.hash !== nextHash) {
       internalHash.current = nextHash;
       window.location.hash = nextHash;
     }
+    if (returningFromHelp) restoreWorkoutScroll(helpTop, helpOrigin);
+    else if (previous !== next && next === "training") restoreWorkoutScroll();
+    else if (previous !== next) window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "auto" }));
   };
 
-  const goToGuide = (movement: GuideMovement) => {
+  const goToGuide = (movement: GuideMovement, trigger?: HTMLElement) => {
     const origin = {
-      trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      trigger: trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
       scrollTop: window.scrollY,
     };
     setHelpMode(null);
@@ -181,17 +302,22 @@ export function App() {
     if (!origin) return;
     guideOrigin.current = null;
     setShowGuideBack(false);
+    tabRef.current = "training";
     setTab("training");
-    if (window.location.hash !== "#training") window.location.hash = "training";
+    if (window.location.hash !== "#training") {
+      internalHash.current = "#training";
+      window.location.hash = "training";
+    }
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: origin.scrollTop, behavior: "auto" });
-      origin.trigger?.focus();
+      origin.trigger?.focus({ preventScroll: true });
     });
   };
 
-  const openSideTrip = (mode: "tips" | "warmup") => {
+  const openSideTrip = (mode: "tips" | "warmup", trigger?: HTMLElement) => {
+    saveWorkoutScroll();
     helpScrollTop.current = window.scrollY;
-    helpTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    helpTrigger.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setHelpOriginTab(tab);
     const confirmed = progress?.history.find((entry) => entry.id === progress.confirmedHistoryId);
     setHelpOriginDay(progress?.activeWorkout?.day ?? (confirmed?.kind === "workout" ? confirmed.day : progress?.activeDay ?? "solo"));
@@ -206,7 +332,7 @@ export function App() {
     setHelpOriginTab(null);
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: helpScrollTop.current, behavior: "auto" });
-      helpTrigger.current?.focus();
+      helpTrigger.current?.focus({ preventScroll: true });
     });
   };
 
@@ -227,12 +353,20 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#app-main">Skip to content</a>
+      <a className="skip-link" href="#app-main" onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        document.getElementById("app-main")?.focus();
+      }}>Skip to content</a>
       <header className="site-header">
-        <a className="brand" href="#training" onClick={() => setTab("training")} aria-label="Pull Maxxing home">
+        <a className="brand" href="#training" onClick={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          goTo("training");
+        }} aria-label="Pull Maxxing home">
           <span>Pull Maxxing</span>
         </a>
-      <Navigation active={tab} onNavigate={(next) => { guideOrigin.current = null; setShowGuideBack(false); setHelpMode(null); setHelpCue(null); setHelpOriginTab(null); setStartRetest(false); setRetestBackToTraining(false); setRetestResultId(null); setTab(next); }} />
+        {!isMobileNavigation && <Navigation active={tab} onNavigate={goTo} />}
       </header>
 
       {controller.health !== "loading" && controller.health !== "invalid" && controller.message && (
@@ -263,6 +397,8 @@ export function App() {
               <WorkoutScreen
                 progress={progress}
                 now={now}
+                isMobileNavigation={isMobileNavigation}
+                mobileDockActionsTarget={mobileDockActionsTarget}
                 onSwitchDay={(day) => void controller.dispatch({ type: "SWITCH_DAY", day, now: Date.now() })}
                 onChooseBeginner={(movement, expectedWorkoutId) => void controller.dispatch({ type: "SET_BEGINNER_MOVEMENT", movement, expectedWorkoutId, now: Date.now() })}
                 onKeepBeginnerPlan={() => void controller.dispatch({ type: "DISMISS_BEGINNER_STARTER_OFFER" })}
@@ -270,8 +406,8 @@ export function App() {
                 onUndo={(eventId) => void controller.dispatch({ type: "UNDO_CHECK_IN", eventId })}
                 onOpenWorkout={(day) => void controller.dispatch({ type: "OPEN_WORKOUT", id: makeId(), now: Date.now(), ...(day ? { day } : {}) })}
                 onOpenGuide={goToGuide}
-                onWarmup={() => openSideTrip("warmup")}
-                onOpenTips={() => openSideTrip("tips")}
+                onWarmup={(trigger) => openSideTrip("warmup", trigger)}
+                onOpenTips={(trigger) => openSideTrip("tips", trigger)}
                 onOpenProgress={() => goTo("progress")}
                 onPlanRetest={() => {
                   retestOriginTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -290,7 +426,7 @@ export function App() {
                 revision={controller.snapshot?.revision ?? 0}
                 now={now}
                 onOpenWorkout={() => goTo("training")}
-                onOpenTips={() => openSideTrip("tips")}
+                onOpenTips={(trigger) => openSideTrip("tips", trigger)}
                 retestResultId={retestResultId}
                 startRetest={startRetest}
                 onRetestStarted={() => setStartRetest(false)}
@@ -355,6 +491,15 @@ export function App() {
           }}
         />
       </main>
+
+      <div className="mobile-dock" ref={mobileDock} hidden={!isMobileNavigation}>
+        <div
+          className="mobile-dock-actions"
+          ref={setMobileDockActionsTarget}
+          hidden={!isMobileNavigation || tab !== "training" || helpActive}
+        />
+        {isMobileNavigation && <Navigation active={tab} onNavigate={goTo} placement="bottom" />}
+      </div>
 
     </div>
   );
