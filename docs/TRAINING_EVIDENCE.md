@@ -173,12 +173,16 @@ The outcome Pull Maxxing tracks is the maximum number of consecutive clean **bod
 
 | Current clean max | Connection to the sources | App decision |
 | --- | --- | --- |
-| 0–4 | Rows, assisted reps and controlled lowering recur. One source explicitly introduces full reps once the first is available, and another returns to assistance when form breaks down around three. [13] · [14] | The app starts with assistance and rows at 0–2, then leads with strict singles or doubles at 3–4. The thresholds and drill doses are product choices. |
-| 5–9 | Short, repeatable sets recur, with the closest worked examples at a max of five. [01] · [08] · [09] | The app starts with four doubles at 5–6 and six doubles at 7–9. It turns one double into a triple at a time, then adds two sets. These starting volumes and check-in rules are app choices. |
+| 0–4 | Rows, assisted reps and controlled lowering recur. One source explicitly introduces full reps once the first is available, and another returns to assistance when form breaks down around three. [13] · [14] | At 0–2 the app uses 2 × 2 foot-supported negatives, with 2 × 4 easy rows as the alternative. At 3–4 it leads with strict singles or doubles followed by assisted work. The movement choice and doses are app choices. |
+| 5–9 | Short, repeatable sets recur, with the closest worked examples at a max of five. [01] · [08] · [09] | The app starts with 6 × 2 across 5–9, matching the max-five example. The gradual rep ladder and 8 × 3 ceiling are app adaptations. |
 | 10–29 | One coach gives a two-session plan for 25 from a worked max of ten. The athlete aiming for 30+ also combined longer and shorter work. [12] · [06] | The app alternates a longer-set day with a short-set day. Its percentages, progression limits and extension through 29 are product choices. |
 | 30+ | The sources here describe reaching or surpassing 30. [06] · [07] | The app bases maintenance on a max of 30. The transcript collection supplies no tested maintenance dose. |
 
 The app uses a four-week retest reminder and defines a clean pull-up as starting with straight arms, clearing the bar with the chin, and returning under control without a swing. Those choices keep consecutive-rep milestones comparable across check-ins. [Product rules](PRD.md#program-and-progression) · [Implemented prescriptions](../src/training/program.ts)
+
+## Workout warm-up examples
+
+Coaching sources recommend gentle preparation, easy bodyweight warm-up sets for experienced pullers, and easier row or assisted variations for beginners. They do not establish a tested per-max warm-up dose. Pull Maxxing’s optional examples by tested max and active movement are practical app defaults; see the [v1.7 warm-up plan and cited examples](V1_7_IMPLEMENTATION_PLAN.md#workout-changes).
 
 [01]: references/Go%20From%200%20to%2010%20Pull-Ups%20In%20A%20Row%20_FAST__.txt
 [02]: references/Go%20from%200%20to%2010%20Pull-Ups%20FAST.txt

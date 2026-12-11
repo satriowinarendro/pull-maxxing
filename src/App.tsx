@@ -335,7 +335,11 @@ export function App() {
                 onAcceptEasier={closeWorkoutHelp}
               />
             )}
-            {helpMode === "warmup" && <WorkoutWarmupScreen onBack={closeWorkoutHelp} />}
+            {helpMode === "warmup" && progress && <WorkoutWarmupScreen
+              onBack={closeWorkoutHelp}
+              testedMax={progress.testedMax}
+              prescription={progress.activeWorkout?.displayedPrescription ?? progress.prescriptions[helpOriginDay]}
+            />}
           </>
         )}
         <ProgressBackup

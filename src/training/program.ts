@@ -51,6 +51,12 @@ export function beginnerStarterPrescription(movement: BeginnerStarter): Prescrip
   return { day: "solo", exercises: [exercise(movement, ...targets)] };
 }
 
+export function beginnerStarterMovement(prescription: Prescription | null | undefined): BeginnerStarter | null {
+  if (!prescription || prescription.exercises.length !== 1) return null;
+  const movement = prescription.exercises[0]?.movement;
+  return movement === "negative" || movement === "rows" ? movement : null;
+}
+
 export const BEGINNER_ROW_STARTER_SETUP = "Higher bar, more upright angle";
 
 function roundRep(value: number): number {
@@ -69,8 +75,6 @@ export function initialPrescriptions(max: number): Progress["prescriptions"] {
         exercise("assisted", 5, 5),
       ],
     };
-  } else if (max <= 6) {
-    prescriptions.solo = { day: "solo", exercises: [exercise("strict", 2, 2, 2, 2)] };
   } else if (max <= 9) {
     prescriptions.solo = { day: "solo", exercises: [exercise("strict", 2, 2, 2, 2, 2, 2)] };
   } else {

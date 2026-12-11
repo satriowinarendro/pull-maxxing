@@ -3,7 +3,7 @@ import type { ActiveWorkout, BeginnerStarter, GuideMovement, Movement, Offer, Pr
 import type { ApplySetupChangeAction } from "../training/progress";
 import { currentPrescription } from "../training/progress";
 import { isAlternatingPlan, isRetestDue } from "../training/model";
-import { DAY_NAMES, FINAL_MILESTONE, formatTargets, milestoneText, restRange } from "../training/program";
+import { beginnerStarterMovement, DAY_NAMES, FINAL_MILESTONE, formatTargets, milestoneText, restRange } from "../training/program";
 import { feedbackLabel, movementLabel } from "../training/labels";
 import { assistanceLabel } from "../exerciseContent";
 import { ExerciseCard } from "./ExerciseCard";
@@ -11,6 +11,7 @@ import { OfferCard } from "./OfferCard";
 import { WorkoutCheckIn } from "./WorkoutCheckIn";
 import { ChangedWorkoutScreen } from "./ChangedWorkoutScreen";
 import { ChangedSupportSetupScreen } from "./ChangedSupportSetupScreen";
+import { WarmupPracticeSuggestion } from "./WarmupPracticeSuggestion";
 
 const progressMovementLabel: Record<Movement, string> = {
   strict: "Strict",
@@ -130,6 +131,11 @@ function Confirmation({
       : " · bodyweight";
   const primaryDay = progress.activeDay;
   const primaryLabel = entry.day === "solo" ? "Repeat workout" : nextWorkoutLabel(progress.activeDay);
+  const nextPrescription = progress.prescriptions[entry.day];
+  const nextDoseLabel = nextPrescription?.exercises
+    .map((exercise) => `${movementLabel[exercise.movement]} · ${formatTargets(exercise.targets)}`).join("; ") ?? "";
+  const changedNextDose = !entry.wasLighterWeek && nextPrescription !== null && nextDoseLabel !== plannedDose;
+  const nextDoseDay = entry.day === "solo" ? "workout" : `Day ${entry.day}`;
   const strictCap = cap && entry.testedMax >= 3 && entry.testedMax <= 4;
   const alternatingDay = entry.day === "A" || entry.day === "B";
   const changedSupportAvailable = entry.outcome.kind === "modified" && entry.outcome.category === "changed-support"
@@ -142,12 +148,14 @@ function Confirmation({
       <p className="saved-outcome">{feedbackLabel[entry.outcome.kind]}{entry.outcome.completion === "as-planned" ? " · as planned" : ""}</p>
       <div className="saved-dose-panel">
         <p className="eyebrow">{cap ? entry.day === "solo" ? "Repeat this workout" : `Day ${entry.day} · saved prescription`
-          : alternatingDay ? `Day ${entry.day} · saved prescription` : "Repeat the same workout"}</p>
+          : alternatingDay ? `Completed Day ${entry.day} dose` : "Completed workout dose"}</p>
         <p className="saved-dose">{plannedDose}</p>
         <p className="saved-dose-detail">{total} planned {total === 1 ? "rep" : "reps"}{support}</p>
-        {entry.outcome.completion === "as-planned" && !cap && <p className="saved-message">{alternatingDay
-          ? `You completed Day ${entry.day} clean and as planned. Repeat this dose when that day comes around again.`
-          : "You completed the plan clean and as planned. Keep this dose for next time."}</p>}
+        {entry.outcome.completion === "as-planned" && !cap && <p className="saved-message">{changedNextDose
+          ? `Next ${nextDoseDay}: ${nextDoseLabel}.`
+          : alternatingDay
+            ? `You completed Day ${entry.day} clean and as planned. Repeat this dose when that day comes around again.`
+            : "You completed the plan clean and as planned. Keep this dose for next time."}</p>}
         {cap && <p className="saved-message">{strictCap
           ? "Assisted pull-ups can still progress. A fresh retest is optional."
           : alternatingDay ? "This day stays at its planned dose. Your other workout can still progress."
@@ -260,9 +268,8 @@ export function WorkoutScreen({
     { kind: "check-in" as const, fullName: "Check in", progressLabel: "Check in" },
   ];
   const currentStepIndex = Math.min(activeStepIndex, routeSteps.length - 1);
-  const selectedStarter = progress.beginnerMovement;
-  const beginnerStarterActive = progress.testedMax <= 2 && day === "solo" && selectedStarter !== null
-    && (selectedStarter === "negative" || selectedStarter === "rows");
+  const selectedStarter = beginnerStarterMovement(prescription);
+  const beginnerStarterActive = progress.testedMax <= 2 && day === "solo" && selectedStarter !== null;
 
   const openStep = (index: number, focus = true) => {
     if (!activeWorkout) return;
@@ -372,9 +379,9 @@ export function WorkoutScreen({
 
       <section className="workout-route-step" hidden={currentStepIndex !== 0} aria-labelledby="workout-step-title-0">
         <h2 className="workout-step-title" id="workout-step-title-0" tabIndex={-1}>Warm up</h2>
-        <p>{selectedStarter === "negative"
-          ? "Move gently for 5–10 min. Check your stable step and bar setup before the working sets."
-          : "Move gently for 5–10 min. Try a few easy reps of today’s movement if they feel comfortable."}</p>
+        <p>Move gently for 5–10 minutes.</p>
+        <WarmupPracticeSuggestion testedMax={progress.testedMax} prescription={prescription} />
+        <p>After the easy set, rest until you feel ready for the working sets.</p>
         <button className="text-button warmup-guide-step-link" type="button" onClick={onWarmup}>Warm-up guide</button>
       </section>
 
@@ -410,6 +417,7 @@ export function WorkoutScreen({
               rowSetup={setupRow}
               highlightedDose
               beginnerRows={beginnerStarterActive && selectedStarter === "rows" && exercise.movement === "rows"}
+              strictBeginnerSingles={progress.testedMax === 3 && exercise.movement === "strict"}
               onOpenGuide={onOpenGuide}
             />
             {beginnerStarterActive && alternateMovement && (

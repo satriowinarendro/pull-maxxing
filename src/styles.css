@@ -476,9 +476,12 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
 .workout-route-step { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--white); }
 .workout-step-title { margin: 0 0 8px; color: var(--text); font: 750 1.1rem/1.25 system-ui, sans-serif; }
 .workout-step-title-movement { color: var(--cobalt); font: 1.35rem/1.22 "Bevan", Georgia, serif; }
-.workout-step-title:focus { outline: 3px solid var(--cobalt); outline-offset: 4px; scroll-margin: 16px 16px 180px; }
+.workout-step-title:focus { outline: none; box-shadow: none; scroll-margin: 16px 16px 180px; }
 .workout-step-subtitle { margin: -4px 0 8px; color: var(--muted); font-size: .9rem; }
 .workout-route-step > p { margin-bottom: 12px; }
+.warmup-practice-suggestion { margin: 0 0 12px; padding: 10px 12px; border-left: 3px solid var(--cobalt); background: var(--soft); }
+.warmup-practice-suggestion p { margin: 0; }
+.warmup-practice-suggestion p + p { margin-top: 6px; color: var(--muted); font-size: .9rem; }
 .workout-footer {
   position: sticky;
   z-index: 5;
@@ -664,8 +667,6 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
 .retest-day-plans { display: grid; gap: 10px; }
 .retest-day-plans p { margin: 0; }
 .retest-preview-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
-.maintenance-preview { display: grid; gap: 8px; }
-.maintenance-preview p { margin: 0; }
 .retest-form { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .retest-entry-row { display: flex; gap: 10px; }
 .retest-entry-row input {

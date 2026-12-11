@@ -13,7 +13,7 @@ import type {
   WorkoutEntry,
 } from "./model";
 import { isAlternatingPlan, prescriptionFor } from "./model";
-import { BEGINNER_ROW_STARTER_SETUP, beginnerStarterPrescription, lighterPrescription, nextEasierOffer, nextHarderOffers, nextMilestone } from "./program";
+import { BEGINNER_ROW_STARTER_SETUP, beginnerStarterMovement, beginnerStarterPrescription, lighterPrescription, nextEasierOffer, nextHarderOffers, nextMilestone } from "./program";
 import { createProgress } from "./initialProgress";
 import { applyRetestTransition, matchesRetestContext, type RetestContext } from "./retests";
 import { isComparableToCurrentPlan, isComparableWorkout, recordComparableDose } from "./results";
@@ -159,23 +159,24 @@ function setBeginnerMovement(progress: Progress, movement: BeginnerStarter, expe
   if (expectedWorkoutId === null) {
     if (active !== null || !progress.beginnerStarterOffer) return progress;
   } else if (!active || active.id !== expectedWorkoutId || active.day !== "solo"
-    || progress.beginnerMovement === null
-    || progress.beginnerMovement === movement) {
+    || beginnerStarterMovement(active.displayedPrescription) === movement) {
     return progress;
   }
 
   const plans = { ...progress.beginnerPlans };
   const currentPlan = progress.prescriptions.solo;
-  if (progress.beginnerMovement !== null && currentPlan?.exercises.length === 1
-    && currentPlan.exercises[0]?.movement === progress.beginnerMovement) {
-    plans[progress.beginnerMovement] = currentPlan;
+  const currentMovement = active
+    ? beginnerStarterMovement(active.displayedPrescription) ?? beginnerStarterMovement(currentPlan)
+    : beginnerStarterMovement(currentPlan) ?? progress.beginnerMovement;
+  if (currentMovement && beginnerStarterMovement(currentPlan) === currentMovement) {
+    plans[currentMovement] = currentPlan!;
   }
   const savedPlan = plans[movement];
   const selectedPlan = savedPlan ?? beginnerStarterPrescription(movement);
   plans[movement] = selectedPlan;
   const beginnerRowSetup = movement === "rows"
     ? progress.beginnerRowSetup ?? (savedPlan ? progress.rowSetup : BEGINNER_ROW_STARTER_SETUP)
-    : progress.beginnerMovement === "rows" ? progress.rowSetup : progress.beginnerRowSetup;
+    : currentMovement === "rows" ? progress.rowSetup : progress.beginnerRowSetup;
   const changed = markCycleChanged(progress, ["solo"]);
   const next = {
     ...changed,
@@ -455,7 +456,8 @@ function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (typeof value === "object" && value !== null) {
     const record = value as Record<string, unknown>;
-    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+    const keys = Object.keys(record).filter((key) => record[key] !== undefined).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
   }
   return JSON.stringify(value);
 }

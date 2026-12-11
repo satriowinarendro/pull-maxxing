@@ -67,6 +67,48 @@ function setTargets(progress: Progress, day: TrainingDay, movement: string, targ
 }
 
 describe("v1.4 retest transitions", () => {
+  it("keeps a selected row starter, its saved dose, setup, and recovery across 0→1→0 retests", () => {
+    let progress = createProgress(0, 0, "row-starter");
+    progress = applyTrainingAction(progress, {
+      type: "SET_BEGINNER_MOVEMENT", movement: "rows", expectedWorkoutId: "row-starter", now: 1,
+    });
+    const rowPlan = { day: "solo" as const, exercises: [{ movement: "rows" as const, targets: [4, 3] }] };
+    progress = {
+      ...progress,
+      rowSetup: "Saved upright bar setup",
+      beginnerRowSetup: "Saved upright bar setup",
+      beginnerPlans: { ...progress.beginnerPlans, rows: rowPlan },
+      prescriptions: { ...progress.prescriptions, solo: rowPlan },
+      activeWorkout: { ...progress.activeWorkout!, displayedPrescription: rowPlan, rowSetup: "Saved upright bar setup" },
+      recovery: {
+        ...progress.recovery,
+        solo: [{
+          prescription: { day: "solo", exercises: [{ movement: "rows" as const, targets: [6, 6] }] },
+          assistanceLevel: progress.assistanceLevel,
+          rowHeightLevel: progress.rowHeightLevel,
+          assistanceMethod: progress.assistance,
+          assistanceSetup: progress.assistanceSetups[progress.assistance],
+          rowSetup: "Saved upright bar setup",
+        }],
+      },
+    };
+
+    progress = retest(progress, 1, 10);
+    expect(progress.beginnerMovement).toBe("rows");
+    expect(progress.beginnerPlans.rows).toEqual(rowPlan);
+    expect(progress.prescriptions.solo).toEqual(rowPlan);
+    expect(progress.activeWorkout?.displayedPrescription).toEqual(rowPlan);
+    expect(progress.activeWorkout?.rowSetup).toBe("Saved upright bar setup");
+    expect(progress.recovery.solo).toHaveLength(1);
+    expect(progress.recovery.solo[0]?.prescription.exercises[0]?.targets).toEqual([6, 6]);
+
+    progress = retest(progress, 0, 20);
+    expect(progress.beginnerMovement).toBe("rows");
+    expect(progress.prescriptions.solo).toEqual(rowPlan);
+    expect(progress.activeWorkout?.displayedPrescription).toEqual(rowPlan);
+    expect(progress.activeWorkout?.rowSetup).toBe("Saved upright bar setup");
+  });
+
   it("requires a fresh preview when a lighter week ends between preview and save", () => {
     const progress = createProgress(10, 0);
     progress.lighterWeekEndsAt = 200;
@@ -146,10 +188,10 @@ describe("v1.4 retest transitions", () => {
     expect(progress.lastComparableDoses.solo?.prescription.exercises[0]?.targets).toEqual([3, 3, 3, 3, 3, 3]);
 
     progress = retest(progress, 5, 3);
-    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2]);
+    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2, 2, 2]);
     expect(progress.lastComparableDoses.solo).toBeNull();
     progress = retest(progress, 6, 4);
-    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2]);
+    expect(progress.prescriptions.solo?.exercises[0]?.targets).toEqual([2, 2, 2, 2, 2, 2]);
   });
 
   it("enters exact maintenance targets at 30 and keeps those ceilings above 30", () => {

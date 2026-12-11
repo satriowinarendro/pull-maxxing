@@ -33,8 +33,8 @@ describe("baseline input and milestones", () => {
     [2, "solo", [["negative", [2, 2]]]],
     [3, "solo", [["strict", [1, 1, 1]], ["assisted", [5, 5]]]],
     [4, "solo", [["strict", [2, 2, 2]], ["assisted", [5, 5]]]],
-    [5, "solo", [["strict", [2, 2, 2, 2]]]],
-    [6, "solo", [["strict", [2, 2, 2, 2]]]],
+    [5, "solo", [["strict", [2, 2, 2, 2, 2, 2]]]],
+    [6, "solo", [["strict", [2, 2, 2, 2, 2, 2]]]],
     [7, "solo", [["strict", [2, 2, 2, 2, 2, 2]]]],
     [8, "solo", [["strict", [2, 2, 2, 2, 2, 2]]]],
     [9, "solo", [["strict", [2, 2, 2, 2, 2, 2]]]],
@@ -60,7 +60,7 @@ describe("baseline input and milestones", () => {
     [29, "A", [["strict", [20, 15, 15]], ["B", [9, 9, 9, 9, 9]]]],
     [30, "A", [["strict", [21, 15, 15]], ["B", [9, 9, 9, 9, 9]]]],
     [31, "A", [["strict", [21, 15, 15]], ["B", [9, 9, 9, 9, 9]]]],
-  ])("starts max %i on day %s with the v1.3 prescription", (max, startDay, expected) => {
+  ])("starts max %i on day %s with the v1.7 prescription", (max, startDay, expected) => {
     const actual = initialPrescriptions(max);
     expect(actual.solo?.exercises.map(({ movement, targets }) => [movement, targets]) ?? null)
       .toEqual(startDay === "solo" ? expected : null);
@@ -86,7 +86,7 @@ describe("baseline input and milestones", () => {
 });
 
 describe("progression ceilings", () => {
-  it("builds 5–9 through doubles, triples, then seven and eight triples", () => {
+  it("starts 5–9 with six doubles, then builds triples and seven and eight triples", () => {
     const expectedSteps = [
       [2, 2, 2, 2],
       [2, 2, 2, 2, 2],
@@ -102,7 +102,7 @@ describe("progression ceilings", () => {
     ];
     for (const max of [5, 6, 7, 8, 9]) {
       const progress = createProgress(max, 0);
-      const startIndex = max <= 6 ? 0 : 2;
+      const startIndex = 2;
       expect(progress.prescriptions.solo!.exercises[0]!.targets).toEqual(expectedSteps[startIndex]);
       for (let index = startIndex; index < expectedSteps.length - 1; index += 1) {
         const from = expectedSteps[index]!;
