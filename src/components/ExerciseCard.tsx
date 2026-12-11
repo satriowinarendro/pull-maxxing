@@ -12,7 +12,7 @@ interface ExerciseCardProps {
   highlightedDose: boolean;
   beginnerRows: boolean;
   strictBeginnerSingles: boolean;
-  onOpenGuide: (movement: Movement) => void;
+  onOpenGuide: (movement: Movement, trigger: HTMLButtonElement) => void;
 }
 
 export function ExerciseCard({
@@ -64,7 +64,7 @@ export function ExerciseCard({
           : strictBeginnerSingles
             ? <p>Keep each single smooth. If a strict rep stops being smooth, continue to assisted work.</p>
           : <p>Keep reps clean. Stop if pace or range changes.</p>}
-        <button className="text-button" type="button" aria-label={`View ${name.toLowerCase()} form`} onClick={() => onOpenGuide(movement)}>View form</button>
+        <button className="text-button" type="button" aria-label={`View ${name.toLowerCase()} form`} onClick={(event) => onOpenGuide(movement, event.currentTarget)}>View form</button>
       </div>
     </article>
   );

@@ -36,6 +36,21 @@ function setupDialogMethods() {
   }
 }
 
+function setMobileViewport() {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation((media: string) => ({
+      matches: media.includes("max-width: 760px"),
+      media,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  });
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+}
+
 function seedProgress(progress: ReturnType<typeof createProgress>, revision = 1) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(makeSnapshot(progress, revision)));
 }
@@ -167,6 +182,7 @@ beforeEach(() => {
   setupDialogMethods();
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
   Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
 });
@@ -174,6 +190,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  Reflect.deleteProperty(window, "matchMedia");
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -212,6 +229,82 @@ describe("application training flows", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     await waitFor(() => expect(strictHeading).toHaveFocus());
     expect(within(progress).getAllByRole("listitem")[1]).toHaveAttribute("aria-current", "step");
+  });
+
+  it("lets the skip link focus main content without changing the current tab hash", async () => {
+    seedProgress(createProgress(4, Date.now(), "v1.8-skip-link"));
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { name: "Warm up" });
+
+    await user.click(screen.getByRole("link", { name: "Skip to content" }));
+
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(window.location.hash).toBe("");
+  });
+
+  it("restores the current workout step and scroll after switching tabs", async () => {
+    seedProgress(createProgress(4, Date.now(), "v1.8-tab-round-trip"));
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Warm up" });
+    await user.click(screen.getByRole("button", { name: "Go to strict pull-ups" }));
+    const strictHeading = await screen.findByRole("heading", { name: "Strict pull-ups" });
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 360 });
+    window.dispatchEvent(new Event("scroll"));
+
+    await user.click(screen.getByRole("link", { name: "Learn" }));
+    expect(await screen.findByRole("heading", { name: "Move with control" })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Progress" }));
+    expect(await screen.findByRole("heading", { name: "Your progress" })).toBeInTheDocument();
+    const scrollTo = vi.mocked(window.scrollTo);
+    scrollTo.mockClear();
+
+    await user.click(screen.getByRole("link", { name: "Workout" }));
+    expect(await screen.findByRole("heading", { name: "Strict pull-ups" })).toBe(strictHeading);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 360, behavior: "auto" }));
+
+    scrollTo.mockClear();
+    await act(async () => {
+      window.history.replaceState(null, "", "/#guide");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(await screen.findByRole("heading", { name: "Move with control" })).toBeInTheDocument();
+    await act(async () => {
+      window.history.replaceState(null, "", "/");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(await screen.findByRole("heading", { name: "Strict pull-ups" })).toBe(strictHeading);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 360, behavior: "auto" }));
+  });
+
+  it("puts workout actions above mobile tabs and keeps early check-in Back at its source step", async () => {
+    setMobileViewport();
+    seedProgress(createProgress(4, Date.now(), "v1.8-mobile-dock"));
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Warm up" });
+    const navigation = screen.getByRole("navigation", { name: "Main navigation" });
+    const actionGroup = screen.getByRole("group", { name: "Workout step actions" });
+    expect(within(navigation).getAllByRole("link").map((link) => link.textContent?.trim())).toEqual([
+      "Workout", "Learn", "Progress",
+    ]);
+    expect(within(actionGroup).getByRole("button", { name: "Go to strict pull-ups" })).toBeInTheDocument();
+    expect(within(actionGroup).queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Go to strict pull-ups" }));
+    await screen.findByRole("heading", { name: "Strict pull-ups" });
+    const earlyCheckIn = screen.getByRole("button", { name: "Go to check-in" });
+    expect(earlyCheckIn.closest(".workout-page-links")).not.toBeNull();
+    expect(within(earlyCheckIn.closest(".workout-page-links") as HTMLElement).getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([
+      "Form and rest tips", "Go to check-in",
+    ]);
+    await user.click(earlyCheckIn);
+    await screen.findByRole("heading", { name: "Check in" });
+    await user.click(within(actionGroup).getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Strict pull-ups" })).toHaveFocus());
   });
 
   it("updates the beginner step label and restarts Day B at warm-up", async () => {
