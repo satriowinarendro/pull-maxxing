@@ -1,0 +1,43 @@
+# Pull Maxxing v1.9 workout recap and retest reminder
+
+**Status** Approved for implementation
+
+Show what was saved, what the next workout looks like, and when the next retest is due. [Phone mockups](creative/v1.9-workout-recap/boards.png)
+
+## Action layout decision
+
+Use option B. Place a full-width outlined **Plan a retest** button at the bottom inside the reminder card, beneath the date and timing note. Apply this layout on Workout and Progress. Place the compact, neutral-outlined **Undo check-in** directly beneath the completed sets, left-aligned before **Next workout**, when the check-in can still be undone. Both controls have a minimum 44 px touch height. The filled **Start next workout** button has the strongest emphasis. [Approved option B](creative/v1.9-workout-recap/action-placement-options.png)
+
+## Retest behavior in v1.8
+
+- Progress shows a date under **Next clean test** and offers **Plan a retest** at any time. The reminder becomes due 28 days after the last recorded test. The card then says **Ready for a retest?** and offers **Remind me in a week**. Deferring hides the due state for seven days. A recorded retest starts a new four-week window. [Progress card](../src/components/ProgressScreen.tsx) · [Due rule](../src/training/model.ts) · [Deferral](../src/training/progress.ts) · [Retest save](../src/training/retests.ts)
+- The reminder is in the app. The idle Workout screen also links to Progress when the reminder is due. The active workout steps and the usual saved check-in screen lack that scheduled cue. The workout cap prompt can offer a retest independently of the reminder date. [Workout states](../src/components/WorkoutScreen.tsx)
+
+## Phone layout
+
+1. Show **Workout saved** as the heading with one restrained green check. Under it, show the saved feedback, such as **Comfortable · as planned**. Keep the most relevant recovery or setup guidance visible for Difficult and Changed today.
+2. Put **Completed workout** directly under the confirmation. Add **Day A** or **Day B** to this heading for alternating plans. Keep the exercise rows visible, with movement names on the left and the saved set targets on the right. Show recorded setup beneath the movement it applies to. Use a **Planned sets** caption for qualitative check-ins and preserve any actual reps the entry has. A compact heading and thin dividers keep this section readable. Keep long names and values readable at larger text sizes by allowing the rows to stack.
+3. Place **Next workout** immediately after the completed rows. Use one pale-blue panel with a cobalt action. When the plan changes, show the full next prescription in rows and emphasize the change. In the screenshot’s example, strict pull-ups still show **3 / 2 / 2**, while assisted pull-ups show **6 / 5 reps** and **One extra rep in the first set.** When an ordinary solo plan has the same sets and reps, the line **Same sets and reps** can refer to the visible rows above. On alternating days, label the upcoming day and give each exercise its own row. Use the Varsity Ink cream background and existing typography, with the display face reserved for the page title.
+4. Use **Start next workout** for solo plans and **Start Day A workout** or **Start Day B workout** for alternating plans. The filled cobalt button opens the actual next session at Warm up. Keep it in the page above the bottom tabs. Put the retest card below the next-workout panel. When available, show **Undo check-in** beneath the completed sets as a proper button with a neutral outline. Keep tips and setup actions visually secondary. Progress continues to show the tested max.
+
+## Shared retest reminder
+
+- Show the same card on every saved workout recap and on **Progress**, directly beneath the tested max there. Before the date, use **Next retest**, the full date, and an outlined **Plan a retest** button on the cream background. On and after the date, keep the date and action in the same places. Switch the heading to **Retest due** and use the exact Varsity yellow already used for the highlighted workout dose (`--feature`, `#FFD522`), with the existing dark text and cobalt card and button outlines. The heading states the status in words. Keep the workout action primary on the recap. [App color tokens](../src/styles.css)
+- On the Progress overview, replace only the retest card in its existing slot. Preserve the existing tested max and milestone, workout history and filters, progress backup, navigation, and page styling. [Progress overview](../src/components/ProgressScreen.tsx)
+- Show this line between the date and action on both surfaces, before and after the suggested date. **“You can retest anytime. The four-week schedule is a suggestion.”**
+- Derive the date from the last recorded test. Use the local calendar date 28 days later and show the due state from the start of that day. Feed the same date and status into both cards and the existing due-only idle Workout cue. Update the state when the date rolls over or the app returns to the foreground. Keep the due state visible until a retest is saved. An equal-max result also starts the next four-week window.
+- Remove the snooze control and stop applying old deferrals. Keep existing progress and backup data readable. **Plan a retest** goes to the existing preparation flow from either surface and remains available before the due date. Returning from the preparation flow restores the originating reminder control. Retests stay optional and the reminder stays inside the app.
+- When a cap notice offers a retest, keep the cap guidance brief and use the shared reminder card as the recap’s retest entry point.
+
+## Offers and alternate states
+
+- Pending progression, easier-workout, lighter-week, and beginner choices take the main panel’s place whenever a decision is required. Show the proposal and its training day above the action. Use a clear save action for the offer and **Keep current plan** where the existing alternative dismisses the offer. Show **Start next workout** after the decision when it is available. Preserve all existing choices and save conditions, including states where a cap and an offer coexist. Accepting a proposal updates the plan and keeps the recap open.
+- Build the next panel from the effective prescription that the Start button will open, including a current lighter week. Use the recorded entry for the workout details. If a Day A improvement was accepted and Day B is next, show Day B in the main panel and put the accepted change in a small **Next Day A** note. An unaccepted offer is a proposal until it is saved.
+
+## Implementation and review
+
+- Keep this release in the recap, its offer presentation, and the shared retest reminder. Reuse the current training, offer, Undo, and retest save logic. After a successful workout save, focus the recap heading so it announces the save once. If resolving an offer removes the focused control, move focus to the next-workout heading. Give secondary actions clear names and visible keyboard focus.
+- Cover a normal check-in, the screenshot’s two-movement increase, a pending offer through both decisions, a max-20 Day A improvement followed by Day B, a lighter-week transition, Difficult, Changed today, cap, and the beginner-choice case. Verify that completed rows keep their historical sets and setup after an offer is accepted or a setup changes. Check next-day targets, Undo, and retests after reload.
+- Check the day before, the start of the due date, and an overdue date on both surfaces, including a four-week boundary across a daylight-saving change. Verify that the optionality copy is visible and **Plan a retest** works in each state. Verify that an old saved deferral has no effect, a recorded equal-max retest updates both cards, and Back from preparation restores focus. Compare the Progress overview with v1.8 outside the reminder card. Reuse existing tests where they cover the same behavior.
+- Inspect phone layouts at 320, 390, and 430 px, including short screens and 200% text. Check that each row, action, and reminder can scroll clear of the bottom tabs. Give both outlined buttons at least 44 px of height and verify touch spacing, screen-reader order, keyboard focus, and the desktop layout. Run typecheck, lint, unit tests, integration tests, and the production build.
+- Once execution is authorized, one fresh GPT-6 Luna subagent at max effort owns implementation, tests, browser checks, Git and PR, and the release steps. Luna uses the applicable repository skills and UI UX Pro Max. The primary reviews the exact candidate and checks the live build if deployment is authorized. [Repository instructions](../AGENTS.md)

@@ -4,7 +4,7 @@ import { FormGuideScreen } from "./components/FormGuideScreen";
 import { Navigation, type AppTab } from "./components/Navigation";
 import { ProgressScreen } from "./components/ProgressScreen";
 import { WorkoutScreen } from "./components/WorkoutScreen";
-import type { GuideMovement, WorkoutOutcome, ActiveWorkout, TrainingDay } from "./training/model";
+import { retestDueAt, type GuideMovement, type WorkoutOutcome, type ActiveWorkout, type TrainingDay } from "./training/model";
 import { ProgressBackup } from "./components/ProgressBackup";
 import { useProgress } from "./useProgress";
 import { WorkoutHelpScreen, type WorkoutHelpCue } from "./components/WorkoutHelpScreen";
@@ -25,7 +25,6 @@ function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-const RETEST_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000;
 const MAX_TIMEOUT_MS = 2_000_000_000;
 
 function useMobileNavigation(): boolean {
@@ -64,15 +63,12 @@ function useBoundaryClock(progress: ReturnType<typeof useProgress>["progress"]):
   const [now, setNow] = useState(() => Date.now());
   const lighterWeekEndsAt = progress?.lighterWeekEndsAt ?? null;
   const testedAt = progress?.testedAt ?? null;
-  const retestDeferredUntil = progress?.retestDeferredUntil ?? null;
   useEffect(() => {
     const update = () => setNow(Date.now());
-    const current = Math.max(now, Date.now());
-    const retestDate = testedAt === null
-      ? null
-      : Math.max(testedAt + RETEST_INTERVAL_MS, retestDeferredUntil ?? 0);
+    const current = Date.now();
+    const retestDate = testedAt === null ? null : retestDueAt(testedAt);
     const targets = [lighterWeekEndsAt, retestDate]
-      .filter((value): value is number => value !== null && value !== undefined && value > current);
+      .filter((value): value is number => value !== null && value !== undefined && value > now);
     const next = targets.length > 0 ? Math.min(...targets) : null;
     const delay = next === null ? null : Math.min(MAX_TIMEOUT_MS, Math.max(0, next - current + 1));
     const timer = delay === null ? null : window.setTimeout(update, delay);
@@ -81,7 +77,7 @@ function useBoundaryClock(progress: ReturnType<typeof useProgress>["progress"]):
       if (timer !== null) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [now, lighterWeekEndsAt, retestDeferredUntil, testedAt]);
+  }, [now, lighterWeekEndsAt, testedAt]);
   return now;
 }
 
@@ -409,8 +405,8 @@ export function App() {
                 onWarmup={(trigger) => openSideTrip("warmup", trigger)}
                 onOpenTips={(trigger) => openSideTrip("tips", trigger)}
                 onOpenProgress={() => goTo("progress")}
-                onPlanRetest={() => {
-                  retestOriginTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                onPlanRetest={(trigger) => {
+                  retestOriginTrigger.current = trigger;
                   setRetestBackToTraining(true);
                   setStartRetest(true);
                   goTo("progress");
@@ -443,7 +439,6 @@ export function App() {
                   return saved;
                 }}
                 onDismissRetestResult={() => setRetestResultId(null)}
-                onDefer={() => void controller.dispatch({ type: "DEFER_RETEST", now: Date.now() })}
               />
             </div>
             {tab === "guide" && (

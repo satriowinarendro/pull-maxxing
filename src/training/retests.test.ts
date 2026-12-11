@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialPrescriptions } from "./program";
-import type { Feedback, Progress, TrainingDay, WorkoutOutcome } from "./model";
+import { isRetestDue, retestDueAt, type Feedback, type Progress, type TrainingDay, type WorkoutOutcome } from "./model";
 import { applyTrainingAction, createProgress } from "./progress";
 import { previewRetest, retestContext } from "./retests";
 
@@ -65,6 +65,19 @@ function setTargets(progress: Progress, day: TrainingDay, movement: string, targ
   if (!exercise) throw new Error(`No ${movement} exercise`);
   exercise.targets = targets;
 }
+
+describe("retest reminder date", () => {
+  it("uses local calendar days across daylight-saving time and ignores legacy deferrals", () => {
+    const testedAt = new Date(2026, 1, 14, 17, 42).getTime();
+    const dueAt = retestDueAt(testedAt);
+    const expected = new Date(2026, 2, 14).getTime();
+    const progress = { ...createProgress(8, testedAt, "retest-date"), retestDeferredUntil: dueAt + 7 * 24 * 60 * 60 * 1000 };
+
+    expect(dueAt).toBe(expected);
+    expect(isRetestDue(progress, dueAt - 1)).toBe(false);
+    expect(isRetestDue(progress, dueAt)).toBe(true);
+  });
+});
 
 describe("v1.4 retest transitions", () => {
   it("keeps a selected row starter, its saved dose, setup, and recovery across 0→1→0 retests", () => {
