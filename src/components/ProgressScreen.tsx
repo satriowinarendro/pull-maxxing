@@ -63,6 +63,7 @@ function HistoryCard({ entry }: { entry: HistoryEntry }) {
 
 export function ProgressScreen({ progress, now, onOpenRetest }: ProgressScreenProps) {
   const [filter, setFilter] = useState<HistoryFilter>("all");
+  const milestone = nextMilestone(progress.testedMax);
   const retestCount = progress.history.filter((entry) => entry.kind === "retest").length;
   const visibleEntries = progress.history
     .map((entry, index) => ({ entry, index }))
@@ -77,18 +78,22 @@ export function ProgressScreen({ progress, now, onOpenRetest }: ProgressScreenPr
         <h1 tabIndex={-1}>Your progress</h1>
       </header>
 
-      <section className="panel tested-max-card">
-        <div>
+      <section className="panel tested-max-card" aria-label="Tested max and next milestone">
+        <div className="tested-max-result">
           <p className="eyebrow">Tested max</p>
-          <p className="max-display">{progress.testedMax}</p>
-          <p className="muted">clean {progress.testedMax === 1 ? "rep" : "reps"}</p>
+          <p className="tested-max-score"><span className="max-display">{progress.testedMax}</span>{" "}clean {progress.testedMax === 1 ? "rep" : "reps"}</p>
           <p className="history-note">Tested {dateLabel(progress.testedAt, true)}</p>
         </div>
-        {nextMilestone(progress.testedMax) === null ? (
-          <p className="milestone-reached-label">{FINAL_MILESTONE}-rep milestone reached</p>
-        ) : (
-          <p className="next-milestone-label">Next milestone <strong>{nextMilestone(progress.testedMax)}</strong></p>
-        )}
+        <div className="tested-max-milestone">
+          {milestone === null ? (
+            <p className="milestone-reached-label">{FINAL_MILESTONE}-rep milestone reached</p>
+          ) : (
+            <>
+              <p className="next-milestone-label">Next milestone</p>
+              <p className="next-milestone-value"><strong>{milestone}</strong>{" "}clean {milestone === 1 ? "rep" : "reps"}</p>
+            </>
+          )}
+        </div>
       </section>
 
       <WorkoutRetestReminder testedAt={progress.testedAt} now={now} onOpenRetest={onOpenRetest} />
