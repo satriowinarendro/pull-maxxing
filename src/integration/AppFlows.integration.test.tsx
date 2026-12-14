@@ -421,16 +421,19 @@ describe("application training flows", () => {
     expect(screen.queryByRole("button", { name: "Use easy rows" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Progress" }));
-    await user.click(screen.getByRole("button", { name: "Plan a retest" }));
+    await user.click(screen.getByRole("button", { name: "Record retest result" }));
     const max = await screen.findByLabelText("Clean reps in one set");
     await user.clear(max);
     await user.type(max, "1");
-    await user.click(screen.getByRole("button", { name: "Preview my plan" }));
-    expect(await screen.findByRole("heading", { name: "New test: 1 clean rep." })).toBeInTheDocument();
-    expect(screen.getAllByText(/Inverted rows · 5 \/ 4/).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Review result" }));
+    expect(await screen.findByRole("heading", { name: "Review your retest" })).toBeInTheDocument();
+    const plan = screen.getByRole("region", { name: "Workout after saving" });
+    expect(within(plan).getByText("Inverted rows")).toBeInTheDocument();
+    expect(within(plan).getByText("5 / 4", { exact: true })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save 1 clean rep" }));
 
-    expect(await screen.findAllByText("Inverted rows · 5 / 4")).not.toHaveLength(0);
+    expect(await screen.findByRole("heading", { name: "Retest saved" })).toBeInTheDocument();
+    expect(screen.getByText("1 clean rep recorded.")).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Workout" }));
     await goToWorkingSets(user);
     expect(screen.getByRole("heading", { name: "Inverted rows" })).toBeInTheDocument();
@@ -543,17 +546,17 @@ describe("application training flows", () => {
     seedProgress(createProgress(9, Date.now(), "preview-nine"));
     render(<App />);
     await user.click(screen.getByRole("link", { name: "Progress" }));
-    await user.click(screen.getByRole("button", { name: "Plan a retest" }));
+    await user.click(screen.getByRole("button", { name: "Record retest result" }));
     const maxNine = await screen.findByLabelText("Clean reps in one set");
     await user.clear(maxNine);
     await user.type(maxNine, "10");
-    await user.click(screen.getByRole("button", { name: "Preview my plan" }));
-    expect(await screen.findByRole("heading", { name: "New test: 10 clean reps." })).toBeInTheDocument();
-    const tenRepPlan = screen.getByRole("region", { name: "Next workout plan" });
-    expect(within(tenRepPlan).getByText("Day A · Longer first set:")).toBeInTheDocument();
-    expect(within(tenRepPlan).getByText("strict: 7 / 5 / 5")).toBeInTheDocument();
-    expect(within(tenRepPlan).getByText("Day B · Repeatable short sets:")).toBeInTheDocument();
-    expect(within(tenRepPlan).getByText("strict: 5 sets of 3")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Review result" }));
+    expect(await screen.findByRole("heading", { name: "Review your retest" })).toBeInTheDocument();
+    const tenRepPlan = screen.getByRole("region", { name: "Workout after saving" });
+    expect(within(tenRepPlan).getByRole("heading", { name: /Day A · Longer first set/ })).toBeInTheDocument();
+    expect(within(tenRepPlan).getByText("7 / 5 / 5", { exact: true })).toBeInTheDocument();
+    expect(within(tenRepPlan).getByRole("heading", { name: /Day B · Repeatable short sets/ })).toBeInTheDocument();
+    expect(within(tenRepPlan).getByText("5 sets of 3", { exact: true })).toBeInTheDocument();
 
     cleanup();
     const progressedTwentyNine = createProgress(29, Date.now(), "preview-twenty-nine");
@@ -563,17 +566,17 @@ describe("application training flows", () => {
     seedProgress(progressedTwentyNine);
     render(<App />);
     await user.click(screen.getByRole("link", { name: "Progress" }));
-    await user.click(screen.getByRole("button", { name: "Plan a retest" }));
+    await user.click(screen.getByRole("button", { name: "Record retest result" }));
     const maxTwentyNine = await screen.findByLabelText("Clean reps in one set");
     await user.clear(maxTwentyNine);
     await user.type(maxTwentyNine, "30");
-    await user.click(screen.getByRole("button", { name: "Preview my plan" }));
-    expect(await screen.findByRole("heading", { name: "New test: 30 clean reps." })).toBeInTheDocument();
-    const maintenancePlan = screen.getByRole("region", { name: "Next workout plan" });
-    expect(within(maintenancePlan).getByText("Maintenance Day A · Longer first set:")).toBeInTheDocument();
-    expect(within(maintenancePlan).getByText("strict: 21 / 15 / 15")).toBeInTheDocument();
-    expect(within(maintenancePlan).getByText("Maintenance Day B · Repeatable short sets:")).toBeInTheDocument();
-    expect(within(maintenancePlan).getByText("strict: 5 sets of 9")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Review result" }));
+    expect(await screen.findByRole("heading", { name: "Review your retest" })).toBeInTheDocument();
+    const maintenancePlan = screen.getByRole("region", { name: "Workout after saving" });
+    expect(within(maintenancePlan).getByRole("heading", { name: /Maintenance Day A · Longer first set/ })).toBeInTheDocument();
+    expect(within(maintenancePlan).getByText("21 / 15 / 15", { exact: true })).toBeInTheDocument();
+    expect(within(maintenancePlan).getByRole("heading", { name: /Maintenance Day B · Repeatable short sets/ })).toBeInTheDocument();
+    expect(within(maintenancePlan).getByText("5 sets of 9", { exact: true })).toBeInTheDocument();
   });
 
   it("returns from warm-up guidance to the same step and originating control", async () => {
@@ -683,10 +686,10 @@ describe("application training flows", () => {
     expect(offerCard).toHaveTextContent("Assisted pull-ups");
     expect(offerCard).not.toHaveTextContent("Strict pull-ups");
     expect(offerCard).not.toHaveTextContent("Your tested max stays at 3.");
-    const retestButton = screen.getByRole("button", { name: "Plan a retest" });
+    const retestButton = screen.getByRole("button", { name: "Record retest result" });
     await user.click(retestButton);
-    expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "← Progress" }));
+    expect(await screen.findByRole("heading", { name: "Enter your retest result" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "← Workout" }));
 
     expect(await screen.findByRole("heading", { name: "Workout saved" })).toBeInTheDocument();
     await waitFor(() => expect(retestButton).toHaveFocus());
@@ -945,18 +948,19 @@ describe("application training flows", () => {
     render(<App />);
     await enterMax(user, 7);
     await user.click(screen.getByRole("link", { name: "Progress" }));
-    await user.click(await screen.findByRole("button", { name: "Plan a retest" }));
-    expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Record retest result" }));
+    expect(await screen.findByRole("heading", { name: "Enter your retest result" })).toBeInTheDocument();
     const max = await screen.findByLabelText("Clean reps in one set");
     await user.clear(max);
     await user.type(max, "10");
-    await user.click(screen.getByRole("button", { name: "Preview my plan" }));
-    expect(await screen.findByRole("heading", { name: "New test: 10 clean reps." })).toBeInTheDocument();
-    expect(screen.getByText(/Day A · Longer first set:/)).toBeInTheDocument();
-    expect(screen.getByText(/Day B · Repeatable short sets:/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Review result" }));
+    expect(await screen.findByRole("heading", { name: "Review your retest" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Day A · Longer first set/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Day B · Repeatable short sets/ })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save 10 clean reps" }));
 
-    expect(screen.getByRole("heading", { name: "10 clean reps recorded." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Retest saved" })).toBeInTheDocument();
+    expect(screen.getByText("10 clean reps recorded.")).toBeInTheDocument();
     expect(screen.getByText("7 → 10 clean pull-ups")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Workout history" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Workout" }));
@@ -1044,13 +1048,13 @@ describe("application training flows", () => {
     const dueProgressReminder = screen.getByRole("region", { name: "Retest due" });
     expect(within(dueProgressReminder).getByText(date)).toBeInTheDocument();
     expect(within(dueProgressReminder).getByText("You can retest anytime. The four-week schedule is a suggestion.")).toBeInTheDocument();
-    const progressRetest = screen.getByRole("button", { name: "Plan a retest" });
+    const progressRetest = screen.getByRole("button", { name: "Record retest result" });
     expect(progressRetest).toHaveClass("button-retest");
     expect(progressRetest).toHaveClass("button");
     expect(screen.queryByRole("button", { name: "Remind me in a week" })).not.toBeInTheDocument();
 
     await user.click(progressRetest);
-    expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Enter your retest result" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "← Progress" }));
     await waitFor(() => expect(progressRetest).toHaveFocus());
 
@@ -1061,10 +1065,10 @@ describe("application training flows", () => {
     expect(await screen.findByRole("heading", { name: "Retest due" })).toBeInTheDocument();
     const overdueWorkoutReminder = screen.getByRole("region", { name: "Retest due" });
     expect(within(overdueWorkoutReminder).getByText(date)).toBeInTheDocument();
-    const workoutRetest = screen.getByRole("button", { name: "Plan a retest" });
+    const workoutRetest = screen.getByRole("button", { name: "Record retest result" });
     await user.click(workoutRetest);
-    expect(await screen.findByRole("heading", { name: "One clean set." })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "← Progress" }));
+    expect(await screen.findByRole("heading", { name: "Enter your retest result" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "← Workout" }));
     await waitFor(() => expect(workoutRetest).toHaveFocus());
   });
 

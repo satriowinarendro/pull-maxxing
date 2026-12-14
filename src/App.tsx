@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { BaselineScreen } from "./components/BaselineScreen";
 import { FormGuideScreen } from "./components/FormGuideScreen";
 import { Navigation, type AppTab } from "./components/Navigation";
@@ -9,6 +9,59 @@ import { ProgressBackup } from "./components/ProgressBackup";
 import { useProgress } from "./useProgress";
 import { WorkoutHelpScreen, type WorkoutHelpCue } from "./components/WorkoutHelpScreen";
 import { WorkoutWarmupScreen } from "./components/WorkoutWarmupScreen";
+import { RetestFlow, type RetestFocusTarget, type RetestScreen } from "./components/RetestFlow";
+import type { RetestStartScreen } from "./components/WorkoutRetestReminder";
+
+type RetestOriginTab = "training" | "progress";
+
+interface RetestRoute {
+  sessionId: string;
+  screen: RetestScreen;
+  focusTarget: RetestFocusTarget;
+  path: RetestScreen[];
+}
+
+interface RetestSession extends RetestRoute {
+  originTab: RetestOriginTab;
+  trigger: HTMLElement;
+  scrollTop: number;
+  savedResultId: string | null;
+  suspended: boolean;
+  awaitingSaveCollapse: boolean;
+  navigationVersion: number;
+}
+
+interface AppHistoryState extends Record<string, unknown> {
+  pullMaxxingRetest?: RetestRoute;
+}
+
+function readRetestRoute(state: unknown): RetestRoute | null {
+  if (typeof state !== "object" || state === null || !("pullMaxxingRetest" in state)) return null;
+  const candidate = (state as AppHistoryState).pullMaxxingRetest;
+  if (!candidate || typeof candidate.sessionId !== "string"
+    || !["preparation", "entry", "review", "saved"].includes(candidate.screen)
+    || !["heading", "field"].includes(candidate.focusTarget)
+    || !Array.isArray(candidate.path)) return null;
+  return candidate;
+}
+
+function historyStateWithRetest(route: RetestRoute | null): AppHistoryState {
+  const current = typeof window.history.state === "object" && window.history.state !== null
+    ? window.history.state as AppHistoryState
+    : {};
+  const rest = { ...current };
+  delete rest.pullMaxxingRetest;
+  return route ? { ...rest, pullMaxxingRetest: route } : rest;
+}
+
+function retestScreenLabel(screen: RetestScreen): string {
+  switch (screen) {
+    case "preparation": return "Prepare for your retest";
+    case "entry": return "Enter result";
+    case "review": return "Edit result";
+    case "saved": return "Retest saved";
+  }
+}
 
 function tabFromHash(hash: string): AppTab | null {
   switch (hash) {
@@ -137,13 +190,12 @@ export function App() {
   const [helpCue, setHelpCue] = useState<WorkoutHelpCue | null>(null);
   const [helpOriginTab, setHelpOriginTab] = useState<AppTab | null>(null);
   const [helpOriginDay, setHelpOriginDay] = useState<TrainingDay>("solo");
-  const [startRetest, setStartRetest] = useState(false);
-  const [retestBackToTraining, setRetestBackToTraining] = useState(false);
-  const [retestResultId, setRetestResultId] = useState<string | null>(null);
+  const [retestSession, setRetestSession] = useState<RetestSession | null>(null);
   const [showGuideBack, setShowGuideBack] = useState(false);
   const [mobileDockActionsTarget, setMobileDockActionsTarget] = useState<HTMLElement | null>(null);
   const helpTrigger = useRef<HTMLElement | null>(null);
-  const retestOriginTrigger = useRef<HTMLElement | null>(null);
+  const retestSessionRef = useRef<RetestSession | null>(null);
+  const retestFocusOverride = useRef<{ sessionId: string; screen: RetestScreen; focusTarget: RetestFocusTarget } | null>(null);
   const mobileDock = useRef<HTMLDivElement | null>(null);
   const guideOrigin = useRef<{ trigger: HTMLElement | null; scrollTop: number } | null>(null);
   const internalHash = useRef<string | null>(null);
@@ -155,6 +207,11 @@ export function App() {
   const progressRef = useRef(progress);
   const tabRef = useRef(tab);
   const helpActiveRef = useRef(false);
+
+  const updateRetestSession = (session: RetestSession | null) => {
+    retestSessionRef.current = session;
+    setRetestSession(session);
+  };
 
   useLayoutEffect(() => {
     progressRef.current = progress;
@@ -177,6 +234,94 @@ export function App() {
       window.scrollTo({ top: scrollTop ?? saved, behavior: "auto" });
       if (trigger) trigger.focus({ preventScroll: true });
       else if (focusTab) document.querySelector<HTMLElement>(`.primary-nav a[href="#${tabRef.current}"]`)?.focus({ preventScroll: true });
+    });
+  };
+
+  const restoreRetestOrigin = useEffectEvent((session: RetestSession) => {
+    tabRef.current = session.originTab;
+    setTab(session.originTab);
+    setHelpMode(null);
+    setHelpCue(null);
+    setHelpOriginTab(null);
+    if (session.originTab === "training") {
+      restoreWorkoutScroll(session.scrollTop, session.trigger);
+    } else {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: session.scrollTop, behavior: "auto" });
+        if (session.trigger.isConnected) session.trigger.focus({ preventScroll: true });
+      });
+    }
+  });
+
+  const openRetest = (initialScreen: RetestStartScreen, trigger: HTMLElement) => {
+    const originTab: RetestOriginTab = tabRef.current === "training" ? "training" : "progress";
+    if (originTab === "training") saveWorkoutScroll();
+    const route: RetestRoute = {
+      sessionId: makeId(),
+      screen: initialScreen,
+      focusTarget: "heading",
+      path: [initialScreen],
+    };
+    const session: RetestSession = {
+      ...route,
+      originTab,
+      trigger,
+      scrollTop: window.scrollY,
+      savedResultId: null,
+      suspended: false,
+      awaitingSaveCollapse: false,
+      navigationVersion: 0,
+    };
+    window.history.pushState(historyStateWithRetest(route), "", "#progress");
+    tabRef.current = "progress";
+    setTab("progress");
+    setHelpMode(null);
+    setHelpCue(null);
+    setHelpOriginTab(null);
+    updateRetestSession(session);
+  };
+
+  const navigateRetest = (screen: RetestScreen, focusTarget: RetestFocusTarget = "heading") => {
+    const session = retestSessionRef.current;
+    if (!session || session.savedResultId !== null) return;
+    const previous = session.path.at(-2);
+    if (previous === screen) {
+      retestFocusOverride.current = { sessionId: session.sessionId, screen, focusTarget };
+      window.history.back();
+      return;
+    }
+    const route: RetestRoute = {
+      sessionId: session.sessionId,
+      screen,
+      focusTarget,
+      path: [...session.path, screen],
+    };
+    window.history.pushState(historyStateWithRetest(route), "", "#progress");
+    updateRetestSession({ ...session, ...route, suspended: false, navigationVersion: session.navigationVersion + 1 });
+  };
+
+  const markRetestSaved = (sessionId: string, historyId: string) => {
+    const session = retestSessionRef.current;
+    if (!session || session.sessionId !== sessionId) return;
+    updateRetestSession({ ...session, screen: "saved", focusTarget: "heading", savedResultId: historyId, awaitingSaveCollapse: true });
+    window.history.go(-session.path.length);
+  };
+
+  const exitRetestToOrigin = () => {
+    if (!retestSessionRef.current) return;
+    window.history.back();
+  };
+
+  const exitRetestToProgress = () => {
+    const session = retestSessionRef.current;
+    if (!session) return;
+    updateRetestSession(null);
+    window.history.pushState(historyStateWithRetest(null), "", "#progress");
+    tabRef.current = "progress";
+    setTab("progress");
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      document.querySelector<HTMLElement>(".progress-screen h1")?.focus({ preventScroll: true });
     });
   };
 
@@ -224,9 +369,6 @@ export function App() {
         setHelpCue(null);
         setHelpOriginTab(null);
         if (!internalNavigation) {
-          setStartRetest(false);
-          setRetestBackToTraining(false);
-          setRetestResultId(null);
           const origin = next === "training" ? guideOrigin.current : null;
           if (origin) {
             guideOrigin.current = null;
@@ -248,12 +390,62 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      const session = retestSessionRef.current;
+      const route = readRetestRoute(event.state);
+      if (session?.awaitingSaveCollapse) {
+        const savedRoute: RetestRoute = {
+          sessionId: session.sessionId,
+          screen: "saved",
+          focusTarget: "heading",
+          path: ["saved"],
+        };
+        window.history.pushState(historyStateWithRetest(savedRoute), "", "#progress");
+        updateRetestSession({ ...session, ...savedRoute, suspended: false, awaitingSaveCollapse: false, navigationVersion: session.navigationVersion + 1 });
+        tabRef.current = "progress";
+        setTab("progress");
+        return;
+      }
+      if (session && route?.sessionId === session.sessionId) {
+        const focusOverride = retestFocusOverride.current;
+        const focusTarget = focusOverride?.sessionId === session.sessionId && focusOverride.screen === route.screen
+          ? focusOverride.focusTarget
+          : route.focusTarget;
+        retestFocusOverride.current = null;
+        updateRetestSession({ ...session, ...route, focusTarget, suspended: false, navigationVersion: session.navigationVersion + 1 });
+        tabRef.current = "progress";
+        setTab("progress");
+        return;
+      }
+
+      if (session) {
+        retestFocusOverride.current = null;
+        const returnedToOrigin = route === null && tabFromHash(window.location.hash) === session.originTab;
+        if (returnedToOrigin) {
+          updateRetestSession({ ...session, suspended: true });
+          restoreRetestOrigin(session);
+        } else {
+          updateRetestSession(null);
+        }
+      }
+      if (route) window.history.replaceState(historyStateWithRetest(null), "", window.location.href);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
     if (tab !== "guide" || !focusGuideHeading.current) return;
     focusGuideHeading.current = false;
     document.getElementById("form-guide-heading")?.focus();
   }, [tab]);
 
   const goTo = (next: AppTab) => {
+    if (retestSessionRef.current) {
+      window.history.replaceState(historyStateWithRetest(null), "", window.location.href);
+      updateRetestSession(null);
+      retestFocusOverride.current = null;
+    }
     const previous = tabRef.current;
     const returningFromHelp = previous === "training" && next === "training" && helpActiveRef.current;
     if (previous === "training" && next !== "training") saveWorkoutScroll();
@@ -264,7 +456,6 @@ export function App() {
     setHelpMode(null);
     setHelpCue(null);
     setHelpOriginTab(null);
-    setRetestResultId(null);
     tabRef.current = next;
     setTab(next);
     const nextHash = `#${next}`;
@@ -285,7 +476,6 @@ export function App() {
     setHelpMode(null);
     setHelpCue(null);
     setHelpOriginTab(null);
-    setRetestResultId(null);
     setGuideMovement(movement);
     focusGuideHeading.current = true;
     goTo("guide");
@@ -346,6 +536,7 @@ export function App() {
   };
 
   const helpActive = helpMode !== null;
+  const retestActive = retestSession !== null && !retestSession.suspended;
 
   return (
     <div className="app-shell">
@@ -389,7 +580,7 @@ export function App() {
           )
         ) : (
           <>
-            <div className="workout-main-session" hidden={helpActive || tab !== "training"}>
+            <div className="workout-main-session" hidden={helpActive || tab !== "training" || retestActive}>
               <WorkoutScreen
                 progress={progress}
                 now={now}
@@ -405,42 +596,52 @@ export function App() {
                 onWarmup={(trigger) => openSideTrip("warmup", trigger)}
                 onOpenTips={(trigger) => openSideTrip("tips", trigger)}
                 onOpenProgress={() => goTo("progress")}
-                onPlanRetest={(trigger) => {
-                  retestOriginTrigger.current = trigger;
-                  setRetestBackToTraining(true);
-                  setStartRetest(true);
-                  goTo("progress");
-                }}
+                onOpenRetest={openRetest}
                 onApplySetupChange={(action) => controller.dispatch(action)}
                 onAcceptOffer={(offerId, movement, setup, choiceKind, choiceId) => void controller.dispatch({ type: "ACCEPT_OFFER", offerId, now: Date.now(), movement, choiceKind, choiceId, setup })}
                 onDeclineOffer={(offerId) => void controller.dispatch({ type: "DECLINE_OFFER", offerId })}
               />
             </div>
-            <div hidden={helpActive || tab !== "progress"}>
+            <div hidden={helpActive || tab !== "progress" || retestActive}>
               <ProgressScreen
+                progress={progress}
+                now={now}
+                onOpenRetest={openRetest}
+              />
+            </div>
+            {retestSession && <div hidden={helpActive || retestSession.suspended}>
+              <RetestFlow
+                key={retestSession.sessionId}
+                sessionId={retestSession.sessionId}
+                screen={retestSession.screen}
+                focusTarget={retestSession.focusTarget}
+                navigationVersion={retestSession.navigationVersion}
+                historyPending={retestSession.awaitingSaveCollapse}
+                backLabel={retestSession.screen === "review" ? "Edit result" : retestSession.path.length > 1 ? retestScreenLabel(retestSession.path.at(-2)!) : retestSession.originTab === "training" ? "Workout" : "Progress"}
                 progress={progress}
                 revision={controller.snapshot?.revision ?? 0}
                 now={now}
-                onOpenWorkout={() => goTo("training")}
-                onOpenTips={(trigger) => openSideTrip("tips", trigger)}
-                retestResultId={retestResultId}
-                startRetest={startRetest}
-                onRetestStarted={() => setStartRetest(false)}
-                onCancelRetest={() => {
-                  if (!retestBackToTraining) return;
-                  setRetestBackToTraining(false);
-                  goTo("training");
-                  window.requestAnimationFrame(() => retestOriginTrigger.current?.focus());
+                onNavigate={navigateRetest}
+                onBack={() => {
+                  if (retestSession.screen === "review") {
+                    navigateRetest("entry", "field");
+                  } else {
+                    const previous = retestSession.path.at(-2);
+                    if (previous) navigateRetest(previous);
+                    else exitRetestToOrigin();
+                  }
                 }}
-                onRetest={async (max, expectedContext, expectedRevision, previewedAt) => {
+                onSave={async (max, expectedContext, expectedRevision, previewedAt) => {
                   const historyId = makeId();
                   const saved = await controller.dispatch({ type: "RETEST", max, now: Date.now(), previewedAt, workoutId: makeId(), historyId, expectedRevision, expectedContext });
-                  if (saved) setRetestResultId(historyId);
-                  return saved;
+                  return saved ? historyId : null;
                 }}
-                onDismissRetestResult={() => setRetestResultId(null)}
+                onSaved={markRetestSaved}
+                onOpenWorkout={() => goTo("training")}
+                onBackToProgress={exitRetestToProgress}
+                onOpenTips={(trigger) => openSideTrip("tips", trigger)}
               />
-            </div>
+            </div>}
             {tab === "guide" && (
               <FormGuideScreen
                 progress={progress}
@@ -474,7 +675,7 @@ export function App() {
           </>
         )}
         <ProgressBackup
-          available={!helpActive && controller.health !== "loading" && (controller.health === "invalid" || tab === "progress" || (progress === null && tab === "training"))}
+          available={!helpActive && !retestActive && controller.health !== "loading" && (controller.health === "invalid" || tab === "progress" || (progress === null && tab === "training"))}
           currentSnapshot={controller.snapshot}
           currentRaw={controller.raw}
           sessionOnly={controller.health === "session-only"}

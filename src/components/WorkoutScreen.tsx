@@ -13,7 +13,7 @@ import { WorkoutCheckIn } from "./WorkoutCheckIn";
 import { ChangedWorkoutScreen } from "./ChangedWorkoutScreen";
 import { ChangedSupportSetupScreen } from "./ChangedSupportSetupScreen";
 import { WarmupPracticeSuggestion } from "./WarmupPracticeSuggestion";
-import { WorkoutRetestReminder } from "./WorkoutRetestReminder";
+import { WorkoutRetestReminder, type RetestStartScreen } from "./WorkoutRetestReminder";
 
 const progressMovementLabel: Record<Movement, string> = {
   strict: "Strict",
@@ -37,7 +37,7 @@ interface WorkoutScreenProps {
   onWarmup: (trigger: HTMLButtonElement) => void;
   onOpenTips: (trigger: HTMLElement) => void;
   onOpenProgress: () => void;
-  onPlanRetest: (trigger: HTMLElement) => void;
+  onOpenRetest: (screen: RetestStartScreen, trigger: HTMLElement) => void;
   onApplySetupChange: (action: ApplySetupChangeAction) => Promise<boolean>;
   onAcceptOffer: (offerId: string, movement?: Movement, setup?: string, choiceKind?: "sets" | "assistance", choiceId?: string) => void;
   onDeclineOffer: (offerId: string) => void;
@@ -245,7 +245,7 @@ function Confirmation({
   onUndo,
   onOpenWorkout,
   onOpenTips,
-  onPlanRetest,
+  onOpenRetest,
   onUseChangedSetup,
   onChooseBeginner,
   onKeepBeginnerPlan,
@@ -264,7 +264,7 @@ function Confirmation({
   onUndo: (eventId: string) => void;
   onOpenWorkout: (day?: TrainingDay) => void;
   onOpenTips: (trigger: HTMLElement) => void;
-  onPlanRetest: (trigger: HTMLElement) => void;
+  onOpenRetest: (screen: RetestStartScreen, trigger: HTMLElement) => void;
   onUseChangedSetup: () => void;
   onChooseBeginner: (movement: BeginnerStarter, expectedWorkoutId: string | null) => void;
   onKeepBeginnerPlan: () => void;
@@ -309,7 +309,7 @@ function Confirmation({
       {cap && offer && <button className="button button-cap-start" type="button" onClick={() => onOpenWorkout(progress.activeDay)}>{capStartLabel}</button>}
       {!beginnerStarterOffer && !hasOffer && <NextWorkout entry={entry} progress={progress} now={now} onOpenWorkout={onOpenWorkout} headingRef={nextHeadingRef} />}
 
-      <WorkoutRetestReminder testedAt={progress.testedAt} now={now} onPlanRetest={onPlanRetest} />
+      <WorkoutRetestReminder testedAt={progress.testedAt} now={now} onOpenRetest={onOpenRetest} />
       {tipsEligible && !hasOffer && (
         <div className="saved-tips-invitation">
           <p>Want your next workout to feel smoother?</p>
@@ -364,7 +364,7 @@ export function WorkoutScreen({
   onWarmup,
   onOpenTips,
   onOpenProgress,
-  onPlanRetest,
+  onOpenRetest,
   onApplySetupChange,
   onAcceptOffer,
   onDeclineOffer,
@@ -499,7 +499,7 @@ export function WorkoutScreen({
           onUndo={onUndo}
           onOpenWorkout={onOpenWorkout}
           onOpenTips={onOpenTips}
-          onPlanRetest={onPlanRetest}
+          onOpenRetest={onOpenRetest}
           onUseChangedSetup={() => setSetupEntry(confirmed)}
           onChooseBeginner={onChooseBeginner}
           onKeepBeginnerPlan={onKeepBeginnerPlan}
