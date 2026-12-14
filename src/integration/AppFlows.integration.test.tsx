@@ -245,6 +245,35 @@ afterEach(() => {
 });
 
 describe("application training flows", () => {
+  it("pairs the tested max with singular or plural clean reps and preserves the final milestone state", async () => {
+    const cases = [
+      { max: 0, score: "0 clean reps", milestone: "1 clean rep" },
+      { max: 1, score: "1 clean rep", milestone: "3 clean reps" },
+      { max: 10, score: "10 clean reps", milestone: "15 clean reps" },
+      { max: 30, score: "30 clean reps", milestone: "30-rep milestone reached" },
+      { max: 31, score: "31 clean reps", milestone: "30-rep milestone reached" },
+      { max: Number.MAX_SAFE_INTEGER, score: `${Number.MAX_SAFE_INTEGER} clean reps`, milestone: "30-rep milestone reached" },
+    ];
+    const user = userEvent.setup();
+
+    for (const { max, score, milestone } of cases) {
+      cleanup();
+      seedProgress(createProgress(max, new Date(2026, 1, 14, 12).getTime(), `tested-max-${max}`));
+      render(<App />);
+      await user.click(screen.getByRole("link", { name: "Progress" }));
+
+      const card = screen.getByRole("region", { name: "Tested max and next milestone" });
+      const scoreElement = card.querySelector(".tested-max-score");
+      expect(scoreElement).not.toBeNull();
+      expect(scoreElement).toHaveTextContent(score);
+      const milestoneElement = card.querySelector(".next-milestone-value, .milestone-reached-label");
+      expect(milestoneElement).toHaveTextContent(milestone);
+      const testedDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
+        .format(new Date(2026, 1, 14, 12));
+      expect(within(card).getByText(`Tested ${testedDate}`)).toBeInTheDocument();
+    }
+  });
+
   it("moves through a named workout progress line and returns from an early check-in", async () => {
     seedProgress(createProgress(4, Date.now(), "v1.6-named-progress"));
     const user = userEvent.setup();

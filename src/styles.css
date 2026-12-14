@@ -319,6 +319,7 @@ details[open] > summary { color: var(--cobalt); }
 .preview-muted { margin-bottom: 8px; color: var(--muted); }
 
 .screen-content { display: grid; gap: 24px; max-width: 760px; margin-inline: auto; }
+.progress-screen { container-name: progress-screen; container-type: inline-size; }
 .backup-location { width: min(100%, 760px); margin: 24px auto 0; }
 .backup-card h2 { margin-bottom: 12px; }
 .backup-import { display: grid; justify-items: start; gap: 8px; }
@@ -693,20 +694,29 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
 .milestone-reached p:last-child { margin-bottom: 0; }
 
 .tested-max-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
   border-color: var(--soft);
   border-left: 4px solid var(--cobalt);
   background: var(--soft);
 }
-.tested-max-card > div { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 12px; }
-.tested-max-card .eyebrow { grid-column: 1 / -1; margin-bottom: 2px; }
-.max-display { margin: 0; color: var(--cobalt); font-family: "Bevan", Georgia, serif; font-size: 3rem; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
-.tested-max-card .muted { margin: 0; color: var(--text); font-size: 1.2rem; font-weight: 700; }
+.tested-max-result, .tested-max-milestone { min-width: 0; }
+.tested-max-card .eyebrow { margin-bottom: 2px; }
+.tested-max-score { max-width: 100%; margin: 0; color: var(--text); font-size: 1.2rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.max-display { color: var(--cobalt); font-family: "Bevan", Georgia, serif; font-size: clamp(2rem, 10vw, 3rem); font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tested-max-card .history-note { margin-top: 4px; }
+.tested-max-milestone { justify-self: end; text-align: right; }
 .milestone-reached-label, .next-milestone-label { margin: 0; color: var(--muted); }
-.next-milestone-label strong { margin-left: 6px; color: var(--text); font-size: 1.3rem; }
+.milestone-reached-label { overflow-wrap: anywhere; }
+.next-milestone-label { margin-bottom: 2px; font-size: .9rem; font-weight: 700; }
+.next-milestone-value { margin: 0; color: var(--muted); font-size: 1rem; font-weight: 400; line-height: 1.25; overflow-wrap: anywhere; }
+.next-milestone-value strong { color: var(--text); font-size: 1.3rem; font-weight: 700; }
+@container progress-screen (max-width: 22rem) {
+  .tested-max-card { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tested-max-milestone { justify-self: start; text-align: left; }
+}
 .retest-card { border-color: var(--soft-border); background: var(--white); }
 .retest-card h2 { margin: 0 0 2px; color: var(--text); font-family: inherit; font-size: 1.12rem; font-weight: 750; line-height: 1.35; }
 .retest-card-due { border: 2px solid var(--cobalt); background: var(--feature); }
@@ -935,7 +945,6 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
   .workout-intro { align-items: flex-start; flex-direction: column; gap: 8px; }
   .day-switcher { width: fit-content; }
   .milestone-strip { align-items: flex-start; }
-  .tested-max-card { align-items: flex-start; }
   .screen-content { gap: 20px; }
   .training-screen { gap: 12px; }
   .workout-page-links { margin-top: -4px; }
@@ -951,7 +960,6 @@ html:has(.backup-sheet[open]) { overflow: hidden; }
   .feedback-grid { gap: 8px; }
   .feedback-choice { min-height: 56px; padding: 6px 38px 6px 14px; text-align: left; }
   .feedback-choice span { display: block; font-size: .9rem; }
-  .tested-max-card { flex-direction: column; }
   .history-row-heading { align-items: flex-start; flex-direction: column; }
   .history-work { align-items: flex-start; flex-direction: column; gap: 3px; }
   .history-work strong { text-align: left; }
