@@ -1,4 +1,3 @@
-import { useState } from "react";
 import cleanSetArt from "../assets/varsity/clean-set.webp?no-inline";
 import recoveryArt from "../assets/varsity/recovery.webp?no-inline";
 import warmUpArt from "../assets/varsity/warm-up.webp?no-inline";
@@ -13,7 +12,7 @@ interface PreparationStage {
 
 const stages: PreparationStage[] = [
   {
-    title: "About two days before",
+    title: "When to test",
     guidance: "Leave roughly 48 hours after your last hard pulling session. Choose a later day if you’re still sore or fatigued.",
     illustration: {
       src: recoveryArt,
@@ -23,7 +22,7 @@ const stages: PreparationStage[] = [
     },
   },
   {
-    title: "On test day",
+    title: "Warm up",
     guidance: "Do 5–10 minutes of easy dynamic warm-up. Rehearse the movement with one short, easy set. Use assistance for the rehearsal if a strict rep would be hard. Rest about five minutes before testing.",
     illustration: {
       src: warmUpArt,
@@ -33,7 +32,7 @@ const stages: PreparationStage[] = [
     },
   },
   {
-    title: "One clean set",
+    title: "What counts as one clean rep",
     guidance: "Use the same bar setup, overhand grip, and rep standard each time. Start with straight arms, clear the bar with your chin, and lower under control. Keep your legs quiet. End the set when you would need to swing, shorten the movement, or continue through pain. Record the number of clean reps. Zero is a valid result.",
     illustration: {
       src: cleanSetArt,
@@ -45,20 +44,17 @@ const stages: PreparationStage[] = [
 ];
 
 export function RetestPreparation() {
-  const [expanded, setExpanded] = useState(false);
-
   return (
-    <details className="retest-preparation" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary>How to prepare</summary>
+    <section className="retest-preparation-guide" aria-label="Retest preparation guidance">
       <ol className="retest-stages">
         {stages.map((stage) => (
           <li key={stage.title}>
-            <h3>{stage.title}</h3>
+            <h2>{stage.title}</h2>
             <p>{stage.guidance}</p>
-            {expanded && <GuideFigure figure={stage.illustration} className="prep-figure" />}
+            <GuideFigure figure={stage.illustration} className="prep-figure" />
           </li>
         ))}
       </ol>
-    </details>
+    </section>
   );
 }
